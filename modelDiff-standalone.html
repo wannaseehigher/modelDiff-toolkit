@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>modelDiff 独立版 v1.0.2 · Simulink / Stateflow 模型变更差分对比工具</title>
+<title>modelDiff 独立版 v1.0.3 · Simulink / Stateflow 模型变更差分对比工具</title>
 <style>
 :root{
   --bg:#f4f6f9; --panel:#ffffff; --panel2:#f8fafc; --border:#d7dee8; --text:#1e293b;
@@ -411,7 +411,8 @@ function elAttrs(el){ const o={}; for(const a of el.attributes||[]) o[a.name]=a.
 /* ===== 共享 .slx / .mdl 解析核心（浏览器 / Node 双端同源） ===== */
 /* 依赖两端各自提供的适配函数：parseXmlNode(text), elLocal(el), elAttr(el,name), elChildren(el), elText(el) */
 const CONTAINER_TYPES=new Set(["SubSystem","Chart","ModelReference","SFunction","Stateflow","SFun","FunctionCall","TriggeredSubSystem","EnabledSubSystem","MaskSubsys","SubSystemExample"]);
-const LAYOUT_PROPS=new Set(["Position","ZOrder","Position2","ObjectID","SID","PortRotation","TerminalsOn","SSID","labelPosition","midPoint","dataLimits","Points","Location","FontName","FontSize","FontWeight","FontAngle","ForegroundColor","BackgroundColor","NamePlacement","BlockRotation","BlockMirror"]);
+// 仅布局/几何属性；字体与颜色属于外观变更，不应被 --ignore-layout 吞掉
+const LAYOUT_PROPS=new Set(["Position","ZOrder","Position2","ObjectID","SID","PortRotation","TerminalsOn","SSID","labelPosition","midPoint","dataLimits","Points","Location","NamePlacement","BlockRotation","BlockMirror"]);
 // 属性等价性：纯数值忽略 2 vs 2.0 / 浮点尾差 / 首尾空白，避免误报参数变更
 function propsChanged(va, vb) {
   const s1 = String(va == null ? "" : va).trim(), s2 = String(vb == null ? "" : vb).trim();
@@ -936,38 +937,46 @@ function parseSlxXml(text,model,sourceLabel){
 function parseMdlText(text,model){
   model.diag.mode="mdl";
   const lines=text.split(/\r?\n/);
-  const stack=[]; let current=null, cfg=false;
-  const grab=(s,key)=>{ const m=s.match(new RegExp('\\b'+key+'\\s+"([^"]*)"')); return m?m[1]:null; };
-  for(let i=0;i<lines.length;i++){
-    const l=lines[i].trim();
-    if(/^Block\s*\{/.test(l)){ current={type:"block",props:{}}; stack.push(current); continue; }
-    if(/^Line\s*\{/.test(l)){ current={type:"line",props:{}}; stack.push(current); continue; }
-    if(/^Annotation\s*\{/.test(l)){ current={type:"annotation",props:{}}; stack.push(current); continue; }
-    if(/^ConfigurationParameters\s*\{/.test(l)){ cfg=true; continue; }
+  const stack=[]; let current=null;
+  const propRe=/^([A-Za-z_][\w.]*)\s+"([^"]*)"(?:\s+"([^"]*)")?$/;
+  const numRe=/^([A-Za-z_][\w.]*)\s+(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)$/;
+  const pathOf=()=>{const names=stack.filter(f=>f.type==="system"&&f.props.Name).map(f=>f.props.Name);return names.length?"<root>/"+names.join("/"):"<root>";};
+  for(const raw of lines){
+    const l=raw.trim();
+    if(/^(System|Block|Line|Annotation|ConfigurationParameters)\s*\{/.test(l)){
+      const kind=l.split(/\s+/)[0];
+      current={type:kind==="ConfigurationParameters"?"config":kind.toLowerCase(),props:{}};
+      stack.push(current);continue;
+    }
     if(l==="}"){
-      const done=stack.pop(); current=stack[stack.length-1]||null;
-      if(done&&done.type==="block"&&done.props.Name){
-        const path=done.path||"<root>", nm=done.props.Name, sid=done.props.SID||"";
+      const done=stack.pop();current=stack[stack.length-1]||null;
+      if(!done)continue;
+      if(done.type==="block"&&done.props.Name){
+        const path=pathOf(),nm=done.props.Name,sid=done.props.SID||"";
         addEntity(model,{id:path+"/"+nm+"|"+sid,parent:path,path:path+"/"+nm,name:nm,type:done.props.BlockType||"Block",
           category:"block",props:done.props,sid,source:"mdl"});
-        for(const c of done.children||[]) c.parent=path+"/"+nm;
-      }else if(done&&done.type==="line"){
+      }else if(done.type==="line"){
         addEntity(model,{id:"<root>/Line|"+(done.props.SID||(done.props.Source||"")+"->"+(done.props.Destination||"")),parent:"<root>",
           path:"<root>/"+(done.props.Source||"?")+" → "+(done.props.Destination||"?"),name:(done.props.Source||"?")+" → "+(done.props.Destination||"?"),
           type:"Line",category:"line",props:done.props,source:"mdl"});
-      }else if(done&&done.type==="annotation"){
+      }else if(done.type==="annotation"){
         addEntity(model,{id:"<root>/Annotation|"+(done.props.SID||done.props.Text||""),parent:"<root>",path:"<root>/Annotation",
           name:(done.props.Text||"(注释)").slice(0,60),type:"Annotation",category:"annotation",props:done.props,source:"mdl"});
+      }else if(done.type==="config"){
+        for(const [k,v] of Object.entries(done.props)) if(k!=="Name")
+          addEntity(model,{id:"<config>/"+k,parent:"<config>",path:"<config>/"+k,name:k,type:"Parameter",category:"config",props:{Value:v},source:"mdl"});
       }
-      if(!stack.length) cfg=false;
       continue;
     }
-    if(current){
-      for(const k of ["Name","BlockType","SID","Source","Destination","SrcPort","DstPort","Text","Position","Orientation"]){
-        const v=grab(l,k); if(v!==null) current.props[k]=v;
-      }
-      const p=l.match(/^\w+\s+"([^"]+)"\s+"([^"]*)"$/);
-      if(p&&cfg) addEntity(model,{id:"<config>/"+p[1],parent:"<config>",path:"<config>/"+p[1],name:p[1],type:"Parameter",category:"config",props:{Value:p[2]},source:"mdl"});
+    if(!current)continue;
+    const m=l.match(propRe);
+    if(m){
+      const k=m[1];
+      if(current.type==="config"&&m[3]!==undefined)
+        addEntity(model,{id:"<config>/"+m[2],parent:"<config>",path:"<config>/"+m[2],name:m[2],type:"Parameter",category:"config",props:{Value:m[3]},source:"mdl"});
+      else current.props[k]=m[3]===undefined?m[2]:m[3];
+    }else{
+      const n=l.match(numRe);if(n)current.props[n[1]]=n[2];
     }
   }
   return finalizeDiag(model);
@@ -1525,7 +1534,7 @@ function reportRuntime(){
     const down=other.cy>n.cy;
     return [n.x+n.w*frac,n.y+(out?(down?n.h:0):(down?0:n.h))];
   }
-  let secIdx=0, curPath="<root>", zoom=1, panX=0, panY=0, selected=null, diffOnly=false, curCat="all", filter="", fitScale=1;
+  let secIdx=0, curPath="<root>", zoom=1, panX=0, panY=0, selected=null, diffOnly=!!DATA.hideUnchanged, curCat="all", filter="", fitScale=1;
   const sec=()=>DATA.sections[secIdx];
   const mapOf=()=>{const m=new Map();for(const e of sec().entities) m.set(e.id,e);return m;};
   const isContainer=e=>!!e&&(CONTAINER.has(e.type)||/Chart|SubSystem|Function|Mask/i.test(e.type));
@@ -1782,6 +1791,7 @@ function reportRuntime(){
     $("selModel").innerHTML=DATA.sections.map((s,i)=>`<option value="${i}">${esc(s.name)}</option>`).join("");
   }
   $("meta").textContent=DATA.meta;
+  $("chkDiffOnly").checked=diffOnly;
   $("stAdd").textContent=DATA.stats.add;$("stDel").textContent=DATA.stats.del;
   $("stChg").textContent=DATA.stats.chg;$("stSame").textContent=DATA.stats.same;
   fitView();bind();renderAll();
@@ -1805,7 +1815,7 @@ function buildReportHtml(){
   const diagLine="Base "+diagSummary(state.base)+" ｜ Compare "+diagSummary(state.cmp)+(d.renames.length?" ｜ 识别重命名 "+d.renames.length:"");
   const warnLine=d.warnings.length?"\n诊断提示（"+d.warnings.length+" 条）："+d.warnings.slice(0,6).join("；"):"";
   const payload={
-    meta:"modelDiff v1.0.2 ｜ Base："+state.base.name+" ｜ Compare："+state.cmp.name+" ｜ "+diagLine+warnLine+"\n生成时间："+new Date().toLocaleString("zh-CN"),
+    meta:"modelDiff v1.0.3 ｜ Base："+state.base.name+" ｜ Compare："+state.cmp.name+" ｜ "+diagLine+warnLine+"\n生成时间："+new Date().toLocaleString("zh-CN"),
     stats:d.stats,
     sections:[{name:state.cmp.name,baseName:state.base.name,cmpName:state.cmp.name,
       entities:mergeEntities(state.base,state.cmp),

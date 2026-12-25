@@ -1,8 +1,8 @@
 [
   {
     "file": "modelDiff_v2.slx",
-    "base": "modelDiff_v1.slx",
-    "compare": "modelDiff_v2.slx",
+    "base": "examples/modelDiff_v1.slx",
+    "compare": "examples/modelDiff_v2.slx",
     "stats": {
       "add": 9,
       "del": 5,
