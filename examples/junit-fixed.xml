@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?><testsuites><testsuite name="modelDiff" tests="1" failures="1"><testcase classname="modelDiff" name="modelDiff_v2.slx"><failure message="新增 9 / 删除 5 / 修改 2">修改 &lt;root&gt;/Controller/CtrlGain Gain:3-&gt;4
+修改 &lt;root&gt;/Kp Gain:2-&gt;5
+新增 &lt;root&gt;/Annotation 
+新增 &lt;root&gt;/Bias 
+新增 &lt;root&gt;/Bias → Controller 
+新增 &lt;root&gt;/Controller → Limit 
+新增 &lt;root&gt;/Controller/FeedFwd 
+新增 &lt;root&gt;/Controller/FeedFwd → MergeSum 
+新增 &lt;root&gt;/Controller/In2 → FeedFwd 
+新增 &lt;root&gt;/Limit 
+新增 &lt;root&gt;/Limit → y 
+删除 &lt;root&gt;/Controller → y 
+删除 &lt;root&gt;/Controller/In2 → MergeSum 
+删除 &lt;root&gt;/ErrSum → Ki 
+删除 &lt;root&gt;/Ki 
+删除 &lt;root&gt;/Ki → Controller </failure></testcase></testsuite></testsuites>

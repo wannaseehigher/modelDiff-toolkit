@@ -1,0 +1,204 @@
+[
+  {
+    "file": "modelDiff_v2.slx",
+    "base": "modelDiff_v1.slx",
+    "compare": "modelDiff_v2.slx",
+    "stats": {
+      "add": 9,
+      "del": 5,
+      "chg": 2,
+      "same": 73
+    },
+    "diag": {
+      "mode": "slx",
+      "release": "R2024b",
+      "layout": "multi-file",
+      "fallback": false,
+      "unknownTags": [],
+      "confidence": 100,
+      "xmlBlocks": 12,
+      "parsedBlocks": 12,
+      "cmpRelease": "R2024b",
+      "cmpLayout": "multi-file",
+      "cmpConfidence": 100,
+      "cmpXmlBlocks": 14,
+      "cmpParsedBlocks": 14
+    },
+    "renames": [],
+    "warnings": [],
+    "items": [
+      {
+        "status": "chg",
+        "path": "<root>/Controller/CtrlGain",
+        "name": "CtrlGain",
+        "type": "Gain",
+        "category": "block",
+        "renamed": false,
+        "moved": false,
+        "propDiffs": [
+          {
+            "k": "Gain",
+            "old": "3",
+            "new": "4"
+          }
+        ]
+      },
+      {
+        "status": "chg",
+        "path": "<root>/Kp",
+        "name": "Kp",
+        "type": "Gain",
+        "category": "block",
+        "renamed": false,
+        "moved": false,
+        "propDiffs": [
+          {
+            "k": "Gain",
+            "old": "2",
+            "new": "5"
+          }
+        ]
+      },
+      {
+        "status": "add",
+        "path": "<root>/Annotation",
+        "name": "(注释)",
+        "type": "Annotation",
+        "category": "annotation",
+        "renamed": false,
+        "moved": false,
+        "propDiffs": []
+      },
+      {
+        "status": "add",
+        "path": "<root>/Bias",
+        "name": "Bias",
+        "type": "Constant",
+        "category": "block",
+        "renamed": false,
+        "moved": false,
+        "propDiffs": []
+      },
+      {
+        "status": "add",
+        "path": "<root>/Bias → Controller",
+        "name": "Bias → Controller",
+        "type": "Line",
+        "category": "line",
+        "renamed": false,
+        "moved": false,
+        "propDiffs": []
+      },
+      {
+        "status": "add",
+        "path": "<root>/Controller → Limit",
+        "name": "Controller → Limit",
+        "type": "Line",
+        "category": "line",
+        "renamed": false,
+        "moved": false,
+        "propDiffs": []
+      },
+      {
+        "status": "add",
+        "path": "<root>/Controller/FeedFwd",
+        "name": "FeedFwd",
+        "type": "Gain",
+        "category": "block",
+        "renamed": false,
+        "moved": false,
+        "propDiffs": []
+      },
+      {
+        "status": "add",
+        "path": "<root>/Controller/FeedFwd → MergeSum",
+        "name": "FeedFwd → MergeSum",
+        "type": "Line",
+        "category": "line",
+        "renamed": false,
+        "moved": false,
+        "propDiffs": []
+      },
+      {
+        "status": "add",
+        "path": "<root>/Controller/In2 → FeedFwd",
+        "name": "In2 → FeedFwd",
+        "type": "Line",
+        "category": "line",
+        "renamed": false,
+        "moved": false,
+        "propDiffs": []
+      },
+      {
+        "status": "add",
+        "path": "<root>/Limit",
+        "name": "Limit",
+        "type": "Saturate",
+        "category": "block",
+        "renamed": false,
+        "moved": false,
+        "propDiffs": []
+      },
+      {
+        "status": "add",
+        "path": "<root>/Limit → y",
+        "name": "Limit → y",
+        "type": "Line",
+        "category": "line",
+        "renamed": false,
+        "moved": false,
+        "propDiffs": []
+      },
+      {
+        "status": "del",
+        "path": "<root>/Controller → y",
+        "name": "Controller → y",
+        "type": "Line",
+        "category": "line",
+        "renamed": false,
+        "moved": false,
+        "propDiffs": []
+      },
+      {
+        "status": "del",
+        "path": "<root>/Controller/In2 → MergeSum",
+        "name": "In2 → MergeSum",
+        "type": "Line",
+        "category": "line",
+        "renamed": false,
+        "moved": false,
+        "propDiffs": []
+      },
+      {
+        "status": "del",
+        "path": "<root>/ErrSum → Ki",
+        "name": "ErrSum → Ki",
+        "type": "Line",
+        "category": "line",
+        "renamed": false,
+        "moved": false,
+        "propDiffs": []
+      },
+      {
+        "status": "del",
+        "path": "<root>/Ki",
+        "name": "Ki",
+        "type": "Gain",
+        "category": "block",
+        "renamed": false,
+        "moved": false,
+        "propDiffs": []
+      },
+      {
+        "status": "del",
+        "path": "<root>/Ki → Controller",
+        "name": "Ki → Controller",
+        "type": "Line",
+        "category": "line",
+        "renamed": false,
+        "moved": false,
+        "propDiffs": []
+      }
+    ]
+  }
+]
