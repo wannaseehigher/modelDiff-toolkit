@@ -1,0 +1,68 @@
+# modelDiff CI 接入示例 —— 复制到项目根目录 .gitlab-ci.yml 或 include 进现有流水线
+# 前置条件：
+#   1) 将 modeldiff-cli.js 放到仓库 tools/modeldiff-cli.js（零 npm 依赖，Node >= 18）
+#   2) MR 流水线需能拿到基线 commit：建议 GIT_DEPTH: 0，或至少 fetch 足够深度
+#   3) 如只想在 MR 中执行，保留 rules；如需保护分支也跑，可按需放宽
+
+stages:
+  - model-diff
+
+variables:
+  GIT_DEPTH: "0"
+
+modeldiff:
+  stage: model-diff
+  image: node:22-alpine
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  variables:
+    # MR 场景自动使用目标分支基线；非 MR 场景对比上一个 commit
+    BASE_REF: ${CI_MERGE_REQUEST_DIFF_BASE_SHA:-HEAD~1}
+    HEAD_REF: ${CI_COMMIT_SHA:-HEAD}
+  script:
+    - |
+      node tools/modeldiff-cli.js \
+        --git \
+        --git-base "$BASE_REF" \
+        --git-head "$HEAD_REF" \
+        --ignore-layout \
+        --out artifacts/modeldiff-report.html \
+        --json artifacts/modeldiff.json \
+        --junit artifacts/modeldiff-junit.xml \
+        --summary \
+        --min-confidence 80 \
+        --max-add 20 \
+        --max-del 20 \
+        --max-chg 50
+  artifacts:
+    name: "modeldiff-$CI_COMMIT_SHORT_SHA"
+    when: always
+    paths:
+      - artifacts/modeldiff-report.html
+      - artifacts/modeldiff.json
+    reports:
+      junit: artifacts/modeldiff-junit.xml
+    expire_in: 30 days
+
+# ------------------------------------------------------------------
+# 变体 A：成对文件精确对比（不依赖 Git 历史，适合基线模型归档在仓库中）
+# ------------------------------------------------------------------
+# modeldiff-pair:
+#   stage: model-diff
+#   image: node:22-alpine
+#   script:
+#     - node tools/modeldiff-cli.js --base baseline/VCU.slx --compare model/VCU.slx --out artifacts/modeldiff.html --json artifacts/modeldiff.json --junit artifacts/modeldiff-junit.xml --fail-on-change
+#   artifacts:
+#     when: always
+#     paths: [artifacts/modeldiff.html, artifacts/modeldiff.json]
+#     reports:
+#       junit: artifacts/modeldiff-junit.xml
+
+# ------------------------------------------------------------------
+# 变体 B：与下游 GitLab API 联动，将差异摘要发到 MR 评论（需要自定义脚本）
+# ------------------------------------------------------------------
+#   - |
+#     curl --fail --header "PRIVATE-TOKEN: $GITLAB_TOKEN" \
+#       --data-urlencode "body=$(cat artifacts/summary.md)" \
+#       "$CI_API_V4_URL/projects/$CI_PROJECT_ID/merge_requests/$CI_MERGE_REQUEST_IID/notes"

@@ -1,0 +1,2158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>modelDiff 独立版 · Simulink / Stateflow 模型变更差分对比工具</title>
+<style>
+:root{
+  --bg:#f4f6f9; --panel:#ffffff; --panel2:#f8fafc; --border:#d7dee8; --text:#1e293b;
+  --muted:#64748b; --accent:#2563eb; --accent-soft:#e8f0fe;
+  --add:#16a34a; --add-bg:#dcfce7; --del:#dc2626; --del-bg:#fee2e2; --chg:#eab308; --chg-bg:#fef9c3;
+  --ctx:#94a3b8; --ctx-bg:#f1f5f9; --shadow:0 1px 3px rgba(15,23,42,.08);
+  --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace;
+}
+body.dark{
+  --bg:#0f172a; --panel:#162033; --panel2:#1b2740; --border:#2c3b55; --text:#e2e8f0;
+  --muted:#94a3b8; --accent:#60a5fa; --accent-soft:#1e3a5f;
+  --add:#22c55e; --add-bg:#143826; --del:#f87171; --del-bg:#3f1d22; --chg:#facc15; --chg-bg:#3d3212;
+  --ctx:#64748b; --ctx-bg:#1e293b; --shadow:0 1px 4px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:var(--text);background:var(--bg);overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--border);background:var(--panel);border-radius:5px;padding:5px 10px;transition:background .12s,border-color .12s}
+button:hover{background:var(--accent-soft);border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{filter:brightness(1.08)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.app{display:flex;flex-direction:column;height:100vh}
+.topbar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--border);flex-wrap:wrap;box-shadow:var(--shadow);z-index:3}
+.brand{display:flex;align-items:center;gap:8px;margin-right:10px;font-weight:700;font-size:16px;letter-spacing:.3px}
+.brand .logo{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:800}
+.brand small{font-weight:400;font-size:11px;color:var(--muted);margin-left:4px}
+.sep{width:1px;height:22px;background:var(--border);margin:0 2px}
+.toolbar{display:flex;align-items:center;gap:6px;padding:5px 12px;background:var(--panel2);border-bottom:1px solid var(--border);flex-wrap:wrap}
+.toolbar .crumb{font-family:var(--mono);font-size:12px;color:var(--muted);flex:1;min-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toolbar .crumb b{color:var(--text)}
+.main{display:flex;flex:1;min-height:0}
+.left{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
+.modelbar{display:flex;gap:8px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--border);align-items:center;flex-wrap:wrap}
+.modelbar .slot{flex:1;min-width:190px;display:flex;align-items:center;gap:6px;font-size:12px}
+.modelbar .tag{font-size:11px;font-weight:700;padding:2px 6px;border-radius:4px;background:var(--ctx-bg);color:var(--muted);white-space:nowrap}
+.modelbar .tag.base{background:#e0f2fe;color:#0369a1}
+.modelbar .tag.cmp{background:#ede9fe;color:#6d28d9}
+body.dark .modelbar .tag.base{background:#0c3550;color:#7dd3fc}
+body.dark .modelbar .tag.cmp{background:#2e2450;color:#c4b5fd}
+.modelbar .fname{font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.canvas-wrap{flex:1;min-height:0;display:flex;overflow:hidden;position:relative}
+.pane{flex:1;min-width:0;position:relative;overflow:hidden;display:flex;flex-direction:column;border-right:1px solid var(--border)}
+.pane:last-child{border-right:none}
+.pane-title{position:absolute;top:8px;left:10px;z-index:2;font-size:11px;font-weight:700;color:var(--muted);background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:2px 7px}
+svg.canvas{flex:1;width:100%;height:100%;display:block;cursor:grab;user-select:none}
+svg.canvas.panning{cursor:grabbing}
+.legend{display:flex;align-items:center;gap:14px;padding:6px 12px;background:var(--panel);border-top:1px solid var(--border);font-size:11px;color:var(--muted);flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.dot{width:11px;height:11px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,.12)}
+.right{width:390px;min-width:300px;background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column}
+.tabs{display:flex;border-bottom:1px solid var(--border);background:var(--panel2);flex-wrap:wrap}
+.tabs button{border:none;border-radius:0;border-bottom:2px solid transparent;background:transparent;padding:8px 9px;font-size:12px;color:var(--muted);position:relative}
+.tabs button.active{color:var(--accent);border-bottom-color:var(--accent);background:var(--panel);font-weight:600}
+.tabs button .cnt{font-size:10px;margin-left:3px;opacity:.8}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:9px 10px;border-bottom:1px solid var(--border)}
+.stat{border:1px solid var(--border);border-radius:5px;padding:6px 8px;text-align:center;background:var(--panel2)}
+.stat .n{font-size:18px;font-weight:700;line-height:1.2}
+.stat .l{font-size:10px;color:var(--muted)}
+.stat.add .n{color:var(--add)}.stat.del .n{color:var(--del)}.stat.chg .n{color:var(--chg)}
+.listhead{display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid var(--border);font-size:11px;color:var(--muted)}
+.listhead input{flex:1;border:1px solid var(--border);border-radius:4px;padding:4px 7px;background:var(--panel2);font-size:12px}
+.difflist{flex:1;overflow:auto;padding:6px 8px}
+.diffitem{border:1px solid var(--border);border-left:3px solid var(--ctx);border-radius:5px;padding:6px 8px;margin-bottom:5px;cursor:pointer;background:var(--panel)}
+.diffitem:hover{background:var(--accent-soft)}
+.diffitem.add{border-left-color:var(--add)}.diffitem.del{border-left-color:var(--del)}.diffitem.chg{border-left-color:var(--chg)}
+.diffitem.sel{outline:2px solid var(--accent)}
+.diffitem .row1{display:flex;align-items:center;gap:6px;font-size:12px}
+.diffitem .badge{font-size:10px;padding:1px 5px;border-radius:3px;font-weight:700;white-space:nowrap}
+.badge.add{background:var(--add-bg);color:var(--add)}.badge.del{background:var(--del-bg);color:var(--del)}.badge.chg{background:var(--chg-bg);color:#a16207}
+body.dark .badge.chg{color:var(--chg)}
+.diffitem .path{font-family:var(--mono);font-size:11px;color:var(--muted);word-break:break-all;margin-top:2px}
+.diffitem .props{font-size:11px;color:var(--muted);margin-top:3px;display:none}
+.diffitem.open .props{display:block}
+.kv{display:grid;grid-template-columns:78px 1fr 1fr;gap:4px;padding:2px 0;border-top:1px dashed var(--border);font-family:var(--mono);font-size:10px}
+.kv .k{color:var(--muted)}.kv .old{color:var(--del)}.kv .new{color:var(--add)}
+.empty{padding:28px 14px;text-align:center;color:var(--muted);font-size:12px}
+.statusbar{display:flex;align-items:center;gap:12px;padding:4px 12px;background:var(--panel);border-top:1px solid var(--border);font-size:11px;color:var(--muted)}
+.statusbar .spacer{flex:1}
+.toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#1e293b;color:#fff;padding:8px 16px;border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:99;display:none;font-size:12px}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+.modal.show{display:flex}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.25);width:min(760px,96vw);max-height:88vh;display:flex;flex-direction:column;overflow:hidden}
+.card h3{margin:0;padding:12px 16px;border-bottom:1px solid var(--border);font-size:15px;display:flex;align-items:center;justify-content:space-between}
+.card .body{padding:14px 16px;overflow:auto;flex:1}
+.card .foot{padding:10px 16px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+.dropzone{border:2px dashed var(--border);border-radius:8px;padding:22px;text-align:center;color:var(--muted);background:var(--panel2);margin-bottom:10px;cursor:pointer}
+.dropzone:hover{border-color:var(--accent);color:var(--accent)}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
+.slotbox{border:1px solid var(--border);border-radius:6px;padding:10px;background:var(--panel2)}
+.slotbox h4{margin:0 0 8px;font-size:12px}
+.slotbox select,.slotbox input{width:100%;padding:5px 7px;border:1px solid var(--border);border-radius:4px;background:var(--panel);margin-bottom:6px}
+.hint{font-size:11px;color:var(--muted);line-height:1.7}
+.hint code{font-family:var(--mono);background:var(--panel2);padding:1px 4px;border-radius:3px}
+.opt{display:flex;align-items:center;gap:7px;margin:8px 0;font-size:12px}
+.node-label{font-family:var(--mono);font-size:10px;pointer-events:none}
+svg .selected>rect,svg .selected>circle,svg.selected>rect,svg.selected>circle{stroke-width:3.4px!important;filter:drop-shadow(0 0 4px rgba(37,99,235,.6))}
+.rep{font:13px/1.6 -apple-system,"Microsoft YaHei",sans-serif}
+.rep table{width:100%;border-collapse:collapse;margin:10px 0;font-size:12px}
+.rep th,.rep td{border:1px solid #d7dee8;padding:5px 8px;text-align:left}
+.rep th{background:#f1f5f9}
+.rep .a{color:#16a34a;font-weight:700}.rep .d{color:#dc2626;font-weight:700}.rep .c{color:#a16207;font-weight:700}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand"><div class="logo">D</div>modelDiff <small>独立版 · by 你的名字</small></div>
+    <button class="primary" id="btnImport">普通对比</button>
+    <button id="btnGit">Git 版本对比</button>
+    <button id="btnDemo">加载演示模型</button>
+    <div class="sep"></div>
+    <button id="btnExport">导出 HTML 报告</button>
+    <button id="btnLastReport">打开上次报告</button>
+    <div class="sep"></div>
+    <button id="btnSettings">选项</button>
+    <button id="btnTheme" title="切换深浅主题">深浅主题</button>
+  </div>
+  <div class="toolbar">
+    <span class="crumb" id="crumb">当前层级：<b>&lt;root&gt;</b></span>
+    <button id="btnFit" title="适应窗口 (空格)">适应窗口</button>
+    <button id="btnZoomIn" title="放大">放大 +</button>
+    <button id="btnZoomOut" title="缩小">缩小 −</button>
+    <button id="btnUp">上层</button>
+    <button id="btnRoot">根层</button>
+    <div class="sep"></div>
+    <button id="btnLayout" title="切换上下显示 / Tab 显示">上下显示</button>
+  </div>
+  <div class="main">
+    <div class="left">
+      <div class="modelbar">
+        <div class="slot"><span class="tag base">Base</span><span class="fname" id="baseName">未导入基线模型</span><button id="btnBasePick">导入</button></div>
+        <div class="slot"><span class="tag cmp">Compare</span><span class="fname" id="cmpName">未导入对比模型</span><button id="btnCmpPick">导入</button></div>
+      </div>
+      <div class="canvas-wrap" id="canvasWrap">
+        <div class="pane" id="paneBase"><div class="pane-title">Base · 基线模型</div><svg class="canvas" id="svgBase"></svg></div>
+        <div class="pane" id="paneCmp"><div class="pane-title">Compare · 对比模型（差异高亮）</div><svg class="canvas" id="svgCmp"></svg></div>
+      </div>
+      <div class="legend">
+        <span>图例：</span>
+        <span><i class="dot" style="background:var(--add)"></i>绿色 = 新增</span>
+        <span><i class="dot" style="background:var(--del)"></i>红色 = 删除</span>
+        <span><i class="dot" style="background:var(--chg)"></i>黄色 = 修改（含父层标记）</span>
+        <span><i class="dot" style="background:var(--ctx)"></i>灰色 = 旧模型上下文</span>
+        <span style="margin-left:auto" id="perfInfo"></span>
+      </div>
+    </div>
+    <div class="right">
+      <div class="tabs" id="tabs">
+        <button data-cat="all" class="active">概览<span class="cnt"></span></button>
+        <button data-cat="block">模块<span class="cnt"></span></button>
+        <button data-cat="line">信号线<span class="cnt"></span></button>
+        <button data-cat="annotation">注释<span class="cnt"></span></button>
+        <button data-cat="stateflow">Stateflow<span class="cnt"></span></button>
+        <button data-cat="config">配置<span class="cnt"></span></button>
+      </div>
+      <div class="summary">
+        <div class="stat add"><div class="n" id="stAdd">0</div><div class="l">新增</div></div>
+        <div class="stat del"><div class="n" id="stDel">0</div><div class="l">删除</div></div>
+        <div class="stat chg"><div class="n" id="stChg">0</div><div class="l">修改</div></div>
+        <div class="stat"><div class="n" id="stCtx">0</div><div class="l">未变对象</div></div>
+      </div>
+      <div class="listhead">
+        <input id="filterText" placeholder="筛选对象路径 / 属性…">
+        <span id="listCount"></span>
+      </div>
+      <div class="difflist" id="diffList"><div class="empty">导入两个 .slx 模型，或点击「加载演示模型」开始对比</div></div>
+    </div>
+  </div>
+  <div class="statusbar">
+    <span id="status">就绪 · 完全独立运行，不依赖 MATLAB 安装环境</span>
+    <span class="spacer"></span>
+    <span id="statDetail"></span>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal" id="modalImport">
+  <div class="card">
+    <h3>普通对比 · 导入模型 <button id="closeImport" style="border:none;background:none;font-size:18px">×</button></h3>
+    <div class="body">
+      <div class="dropzone" id="dropzone">点击选择或拖入 .slx / .mdl 文件（可一次选两个，自动按顺序分配为 Base 与 Compare）<br><span class="hint">.slx 为 ZIP+XML 格式，本工具独立解析，无需安装 MATLAB</span></div>
+      <input type="file" id="fileInput" multiple accept=".slx,.mdl,.xml,.zip" style="display:none">
+      <div class="slots">
+        <div class="slotbox"><h4>Base · 基线模型</h4><div id="baseSlotText" class="hint">未选择</div></div>
+        <div class="slotbox"><h4>Compare · 对比模型</h4><div id="cmpSlotText" class="hint">未选择</div></div>
+      </div>
+      <div class="hint">也可点击工具栏两侧的「导入」单独替换 Base 或 Compare 模型。</div>
+    </div>
+    <div class="foot"><button id="btnSampleSlx" title="生成一对符合 .slx 格式的示例模型用于测试">下载示例 .slx</button><button id="cancelImport">取消</button><button class="primary" id="doCompare" disabled>开始对比</button></div>
+  </div>
+</div>
+
+<div class="modal" id="modalGit">
+  <div class="card">
+    <h3>Git 版本对比 <button id="closeGit" style="border:none;background:none;font-size:18px">×</button></h3>
+    <div class="body">
+      <div class="hint" style="margin-bottom:10px">两种模式任选：<b>① 本地 Git 仓库直读</b>（选择含 .git 的目录，读取 loose objects 中的历史 .slx 版本）；<b>② 多版本文件导入</b>（把 Git 导出的多个版本 .slx 一次选入，形成版本列表）。</div>
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <button id="btnPickRepo">选择本地 Git 仓库目录</button>
+        <button id="btnPickVersions">导入多个版本 .slx 文件</button>
+        <input type="file" id="versionFiles" multiple accept=".slx,.mdl,.zip" style="display:none">
+      </div>
+      <div id="gitRepoInfo" class="hint"></div>
+      <div id="gitVersionArea" style="display:none">
+        <div class="slots">
+          <div class="slotbox"><h4>Base 版本</h4><select id="gitBaseSel"></select></div>
+          <div class="slotbox"><h4>Compare 版本</h4><select id="gitCmpSel"></select></div>
+        </div>
+        <div class="hint" id="gitFileSelHint"></div>
+      </div>
+    </div>
+    <div class="foot"><button id="cancelGit">关闭</button><button class="primary" id="doGitCompare" disabled>对比所选版本</button></div>
+  </div>
+</div>
+
+<div class="modal" id="modalSettings">
+  <div class="card" style="width:min(480px,96vw)">
+    <h3>选项 <button id="closeSettings" style="border:none;background:none;font-size:18px">×</button></h3>
+    <div class="body">
+      <label class="opt"><input type="checkbox" id="optIgnorePos"> 忽略 Position / ZOrder 等纯布局属性变化</label>
+      <label class="opt"><input type="checkbox" id="optShowUnchanged" checked> 在画布中显示未变化的上下文对象（灰色）</label>
+      <label class="opt"><input type="checkbox" id="optSideBySide" checked> 上下/左右同时显示 Base 与 Compare 视图</label>
+      <div class="hint" style="margin-top:12px">
+        快捷键：<code>空格</code> 适应窗口 · <code>滚轮</code> 缩放 · <code>双击模块/Chart</code> 进入内部层级 · <code>Esc</code> 返回上层<br>
+        支持格式：<code>.slx</code>（Simulink/Stateflow 模型包）、<code>.mdl</code>（文本模型）、<code>.zip</code>（含 blockdiagram.xml 的模型包）。
+      </div>
+    </div>
+    <div class="foot"><button class="primary" id="okSettings">确定</button></div>
+  </div>
+</div>
+
+<div class="modal" id="modalReport">
+  <div class="card" style="width:min(980px,98vw)">
+    <h3>HTML 变更报告预览 <button id="closeReport" style="border:none;background:none;font-size:18px">×</button></h3>
+    <div class="body" id="reportBody"></div>
+    <div class="foot"><button id="downloadReport">下载 HTML 报告</button><button class="primary" id="closeReport2">关闭</button></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================================
+ * modelDiff 独立版 —— 纯前端零依赖 Simulink/Stateflow .slx 差分对比工具
+ * 模块：1) 纯 JS ZIP/DEFLATE 解压  2) .slx/.mdl 解析  3) 图元级差分引擎
+ *       4) SVG 分层渲染与交互      5) Git loose object 版本读取
+ *       6) 自包含 HTML 报告导出    7) 内置演示模型与示例 .slx 生成
+ * ============================================================================ */
+
+/* ---------- 1. 纯 JS Raw DEFLATE 解压（无外部依赖） ---------- */
+function inflateRaw(data){
+  let pos=0, bitbuf=0, bitcnt=0;
+  function bits(n){
+    while(bitcnt<n){
+      if(pos>=data.length) throw new Error("DEFLATE 数据意外结束");
+      bitbuf |= data[pos++]<<bitcnt; bitcnt+=8;
+    }
+    const v=bitbuf & ((1<<n)-1); bitbuf>>>=n; bitcnt-=n; return v;
+  }
+  function alignByte(){ pos-=Math.floor(bitcnt/8); bitbuf=0; bitcnt=0; }
+  const LBASE=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+  const LEXTRA=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+  const DBASE=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+  const DEXTRA=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+  const CLORDER=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+  function buildTree(lengths){
+    let max=1; for(const l of lengths) if(l>max) max=l;
+    const cnt=new Array(max+1).fill(0);
+    for(const l of lengths) if(l) cnt[l]++;
+    const next=new Array(max+1).fill(0); let code=0;
+    for(let b=1;b<=max;b++){ code=(code+cnt[b-1])<<1; next[b]=code; }
+    const map=new Map();
+    for(let s=0;s<lengths.length;s++){
+      const l=lengths[s]; if(!l) continue;
+      map.set((l<<16)|next[l]++,s);
+    }
+    return {map,max};
+  }
+  function decode(tree){
+    let code=0;
+    for(let len=1;len<=tree.max;len++){
+      code=(code<<1)|bits(1);
+      const s=tree.map.get((len<<16)|code);
+      if(s!==undefined) return s;
+    }
+    throw new Error("DEFLATE Huffman 编码无效");
+  }
+  const out=[]; let final=0;
+  while(!final){
+    final=bits(1); const type=bits(2);
+    if(type===0){
+      alignByte();
+      const len=data[pos]|(data[pos+1]<<8); pos+=4;
+      for(let i=0;i<len;i++) out.push(data[pos++]);
+    } else if(type===1||type===2){
+      let litTree,distTree;
+      if(type===1){
+        const ll=new Array(288).fill(0);
+        for(let i=0;i<144;i++) ll[i]=8;
+        for(let i=144;i<256;i++) ll[i]=9;
+        for(let i=256;i<280;i++) ll[i]=7;
+        for(let i=280;i<288;i++) ll[i]=8;
+        litTree=buildTree(ll); distTree=buildTree(new Array(32).fill(5));
+      }else{
+        const hlit=bits(5)+257,hdist=bits(5)+1,hclen=bits(4)+4;
+        const cl=new Array(19).fill(0);
+        for(let i=0;i<hclen;i++) cl[CLORDER[i]]=bits(3);
+        const clTree=buildTree(cl), lens=[];
+        while(lens.length<hlit+hdist){
+          const sym=decode(clTree);
+          if(sym<16) lens.push(sym);
+          else if(sym===16){ const r=bits(2)+3, p=lens[lens.length-1]; for(let i=0;i<r;i++) lens.push(p); }
+          else if(sym===17){ const r=bits(3)+3; for(let i=0;i<r;i++) lens.push(0); }
+          else { const r=bits(7)+11; for(let i=0;i<r;i++) lens.push(0); }
+        }
+        litTree=buildTree(lens.slice(0,hlit)); distTree=buildTree(lens.slice(hlit,hlit+hdist));
+      }
+      while(true){
+        const sym=decode(litTree);
+        if(sym<256) out.push(sym);
+        else if(sym===256) break;
+        else{
+          const li=sym-257, length=LBASE[li]+bits(LEXTRA[li]);
+          const di=decode(distTree), dist=DBASE[di]+bits(DEXTRA[di]);
+          const start=out.length-dist;
+          for(let i=0;i<length;i++) out.push(out[start+i]);
+        }
+      }
+    } else throw new Error("DEFLATE 块类型无效");
+  }
+  return new Uint8Array(out);
+}
+
+/* ---------- 2. ZIP 解包（读取 .slx 内容） ---------- */
+async function inflateAuto(bytes,method){
+  if(method===0) return bytes;
+  if(method!==8) throw new Error("不支持的 ZIP 压缩方式: "+method);
+  if(typeof DecompressionStream!=="undefined"){
+    try{
+      const ds=new DecompressionStream("deflate-raw");
+      const stream=new Blob([bytes]).stream().pipeThrough(ds);
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    }catch(e){ /* 回退纯 JS 实现 */ }
+  }
+  return inflateRaw(bytes);
+}
+async function readZip(bytes){
+  const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  let eocd=-1;
+  for(let i=bytes.length-22;i>=Math.max(0,bytes.length-66000);i--){
+    if(dv.getUint32(i,true)===0x06054b50){ eocd=i; break; }
+  }
+  if(eocd<0) throw new Error("不是有效的 ZIP / .slx 文件");
+  const count=dv.getUint16(eocd+10,true), cdOff=dv.getUint32(eocd+16,true);
+  const files=new Map(), dec=new TextDecoder("utf-8");
+  let p=cdOff;
+  for(let i=0;i<count;i++){
+    if(dv.getUint32(p,true)!==0x02014b50) break;
+    const method=dv.getUint16(p+10,true);
+    const csize=dv.getUint32(p+20,true);
+    const nlen=dv.getUint16(p+28,true), elen=dv.getUint16(p+30,true), clen=dv.getUint16(p+32,true);
+    const loff=dv.getUint32(p+42,true);
+    const name=dec.decode(bytes.subarray(p+46,p+46+nlen));
+    p+=46+nlen+elen+clen;
+    if(dv.getUint32(loff,true)!==0x04034b50) continue;
+    const lnlen=dv.getUint16(loff+26,true), lelen=dv.getUint16(loff+28,true);
+    const dstart=loff+30+lnlen+lelen;
+    if(name.endsWith("/")) continue;
+    try{
+      const raw=bytes.subarray(dstart,dstart+csize);
+      files.set(name,dec.decode(await inflateAuto(raw,method)));
+    }catch(e){ files.set(name,""); }
+  }
+  return files;
+}
+
+/* ---------- 3. .slx / .mdl 模型解析 ---------- */
+function localName(el){ return (el.localName||el.nodeName||"").replace(/^.*:/,""); }
+function attr(el,name){
+  for(const a of el.attributes||[]) if(a.name===name||a.name.endsWith(":"+name)) return a.value;
+  return null;
+}
+function directChildren(el,tag){ return Array.from(el.children||[]).filter(c=>localName(c)===tag); }
+function attrsFromTag(str){
+  const m={}, re=/([A-Za-z_][\w:.-]*)\s*=\s*"([^"]*)"/g; let x;
+  while((x=re.exec(str))!==null) m[x[1]]=x[2];
+  return m;
+}
+function parseXmlText(text){
+  const safe=text.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g,"&amp;");
+  try{
+    const doc=new DOMParser().parseFromString(safe,"application/xml");
+    if(doc.querySelector("parsererror")) return null;
+    return doc.documentElement;
+  }catch(e){ return null; }
+}
+function parseXmlNode(text){ return parseXmlText(text); }
+function elLocal(el){ return localName(el); }
+function elAttr(el,name){ return attr(el,name); }
+function elChildren(el){ return Array.from(el.children||[]); }
+function elText(el){ return (el.textContent||"").trim(); }
+
+function elAttrs(el){ const o={}; for(const a of el.attributes||[]) o[a.name]=a.value; return o; }
+/* ===== 共享 .slx / .mdl 解析核心（浏览器 / Node 双端同源） ===== */
+/* 依赖两端各自提供的适配函数：parseXmlNode(text), elLocal(el), elAttr(el,name), elChildren(el), elText(el) */
+const CONTAINER_TYPES=new Set(["SubSystem","Chart","ModelReference","SFunction","Stateflow","SFun","FunctionCall","TriggeredSubSystem","EnabledSubSystem","MaskSubsys","SubSystemExample"]);
+const LAYOUT_PROPS=new Set(["Position","ZOrder","Position2","ObjectID","SID","PortRotation","TerminalsOn","SSID","labelPosition","midPoint","dataLimits","Points","Location","FontName","FontSize","FontWeight","FontAngle","ForegroundColor","BackgroundColor","NamePlacement","BlockRotation","BlockMirror"]);
+const DEFAULT_TEMPLATE_TAGS=new Set(["BlockDefaults","BlockParameterDefaults","LineDefaults","AnnotationDefaults","SystemDefaults","MaskDefaults","MaskParameterDefaults","StateflowDefaults","ConfigManagerSettings","EditorSettings","SimulationSettings","ExternalMode","ModelReferenceSettings","ConcurrentExecutionSettings","ModelReferenceParameters","ModelInformation"]);
+const XML_META_TAGS=new Set(["P","Object","Array","Cell","Port","PortCounts","PortProperties","InstanceData","Relationships","Relationship","Model","ModelInformation","Stateflow","machine","instance","target","Children","subviewS","subviews","src","dst","slide","eml","truthTable","props","array","data","type","unit","props","ConfigManagerSettings","EditorSettings","SimulationSettings","ExternalMode","ModelReferenceSettings","ConcurrentExecutionSettings","SystemDefaults","BlockDefaults","BlockParameterDefaults","LineDefaults","AnnotationDefaults","MaskDefaults","MaskParameterDefaults","StateflowDefaults","EngineSettings","ScheduleCore","ScheduleEditor","UserParameters","BlockParameters","Source","Destination","Description","Prompt","Value","Type","Display","MaskParameter","Mask","DialogControl","DialogControls","ArraySpec","Ports"]);
+const XML_KNOWN_TAGS=new Set(["Block","BlockDiagram","Line","Branch","Annotation","State","Junction","Transition","state","junction","transition","Chart","chart","Label","Sfun","P","System","Object","Model","SlxFile","Port","ConfigurationParameters","SimulationSettings","ConfigSet","Mask","MaskParameter","InstanceData","Relationships","Relationship","Machine","machine","instance","eml","data"]);
+const CFG_PARAM_RE=/^(Solver|StopTime|StartTime|FixedStep|MaxStep|Decimation|SampleTime|Target|SystemTargetFile|RTW|Optimization|DefaultParameterBehavior|SimulationMode|SolverType|SolverName|AbsTol|RelTol|InitialStep|EnableFixedStep|CodeGeneration)/i;
+
+function makeModel(name){
+  return {name,entities:new Map(),bySid:new Map(),roots:[],levels:new Map(),release:"",layout:"",
+    diag:{mode:"",layout:"",release:"",fallback:false,unknownTags:new Set(),
+      xmlBlocks:0,xmlObjects:0,parsedBlocks:0,parsedObjects:0,confidence:100}};
+}
+function addEntity(model,e){
+  if(!e.id) return e;
+  e.sid=e.sid||(e.props&&(e.props.SID||e.props.SSID||e.props.Id))||"";
+  if(!model.entities.has(e.id)){
+    model.entities.set(e.id,e);
+    if(e.sid){ if(!model.bySid.has(e.sid)) model.bySid.set(e.sid,[]); model.bySid.get(e.sid).push(e); }
+    if(!model.levels.has(e.parent)) model.levels.set(e.parent,[]);
+    model.levels.get(e.parent).push(e);
+    if(e.parent==="<root>") model.roots.push(e);
+    if(e.category!=="config"){ model.diag.parsedObjects++; if(e.category==="block") model.diag.parsedBlocks++; }
+  }
+  return e;
+}
+function finalizeDiag(model){
+  const d=model.diag;
+  d.layout=model.layout||d.layout;
+  d.release=model.release||d.release;
+  const cov=d.xmlBlocks?Math.min(100,d.parsedBlocks/d.xmlBlocks*100):(d.xmlObjects?Math.min(100,d.parsedObjects/d.xmlObjects*100):100);
+  let c=cov;
+  if(d.fallback) c=Math.min(c,40);
+  c=Math.max(0,Math.round(c-Math.min(20,d.unknownTags.size*2)));
+  d.confidence=c;
+  return model;
+}
+function diagSummary(model){
+  const d=model.diag;
+  const parts=["可信度 "+d.confidence+"%"];
+  if(d.release) parts.push("MATLAB "+d.release);
+  if(d.layout) parts.push("布局 "+d.layout);
+  if(d.xmlBlocks) parts.push("Block "+d.parsedBlocks+"/"+d.xmlBlocks);
+  if(d.unknownTags.size) parts.push("未识别标签 "+d.unknownTags.size+" 个");
+  if(d.fallback) parts.push("正则回退");
+  return parts.join(" · ");
+}
+function directP(el){
+  const m={};
+  for(const c of elChildren(el)){
+    if(elLocal(c)==="P"){
+      const n=elAttr(c,"Name");
+      if(n) m[n]=elText(c);
+    }
+  }
+  return m;
+}
+function fmtPos(el){
+  const p=elAttr(el,"Position");
+  if(p) return normPos(p)||p.replace(/\s+/g," ").trim();
+  return directP(el).Position||"";
+}
+// 归一化坐标：支持 [x1, y1, x2, y2]（逗号/空格）与 Stateflow [x, y, w, h]
+function normPos(s){
+  if(!s) return "";
+  const m=String(s).match(/\[?\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*\]?/);
+  if(!m) return "";
+  return "["+[m[1],m[2],m[3],m[4]].join(" ")+"]";
+}
+function normSfPos(s){
+  if(!s) return "";
+  const m=String(s).match(/\[?\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(\d+(?:\.\d+)?)\s*[, ]\s*(\d+(?:\.\d+)?)\s*\]?/);
+  if(!m) return "";
+  return "["+m[1]+" "+m[2]+" "+(Number(m[1])+Number(m[3]))+" "+(Number(m[2])+Number(m[4]))+"]";
+}
+function attrsOf(el){
+  const a={};
+  for(const c of elChildren(el)) if(elLocal(c)==="P"){ const n=elAttr(c,"Name"); if(n) a[n]=elText(c); }
+  return a;
+}
+function readMaskParams(el){
+  const out={};
+  for(const c of elChildren(el)){
+    if(elLocal(c)!=="Mask") continue;
+    for(const mc of elChildren(c)){
+      if(elLocal(mc)==="MaskParameter"){
+        const nm=elAttr(mc,"Name");
+        if(nm){
+          const v={};
+          for(const pc of elChildren(mc)){
+            const t=elLocal(pc);
+            if(t==="P"){ const k=elAttr(pc,"Name"); if(k) v[k]=elText(pc); }
+            else v[t]=elText(pc);
+          }
+          out["Mask."+nm]=v.Value!=null?v.Value:"";
+        }
+      }else if(elLocal(mc)==="P"){
+        const k=elAttr(mc,"Name"); if(k&&/^Mask/i.test(k)) out[k]=elText(mc);
+      }
+    }
+  }
+  return out;
+}
+function makeCtx(files){
+  return {files:files||new Map(),rels:new Map(),sidToPath:new Map(),chartBlocks:new Map(),
+    sfStateNames:new Map(),allBlocks:new Map(),globalSid:new Map(),seenSystems:new Set(),lineKeys:new Set(),counter:{line:0,sf:0,block:0,cfg:0},
+    source:"",cfgParams:new Map()};
+}
+function collectRels(files){
+  const rels=new Map();
+  for(const [name,text] of files){
+    if(!/\.rels$/i.test(name)) continue;
+    const root=parseXmlNode(text); if(!root) continue;
+    const dir=name.includes("/")?name.slice(0,name.lastIndexOf("/")):"";
+    const base=dir.replace(/\/(_rels)?$/,"");
+    for(const c of elChildren(root)){
+      if(elLocal(c)!=="Relationship") continue;
+      const id=elAttr(c,"Id"), target=elAttr(c,"Target");
+      if(!id||!target) continue;
+      let p=target;
+      if(!p.startsWith("/")){
+        const prefix=base?base+"/":"";
+        p=prefix+p;
+      }else p=p.slice(1);
+      // 规范化 ../
+      const segs=[];
+      for(const s of p.split("/")){ if(s==="..") segs.pop(); else if(s&&s!==".") segs.push(s); }
+      rels.set(id,segs.join("/"));
+      rels.set(id.toLowerCase(),segs.join("/"));
+    }
+  }
+  return rels;
+}
+function detectRelease(files){
+  for(const k of ["metadata/mwcoreProperties.xml","metadata/mwcorePropertiesReleaseInfo.xml","metadata/coreProperties.xml"]){
+    const s=files.get(k); if(!s) continue;
+    const m=s.match(/<(?:matlabRelease|release)\s*>\s*(R\d{4}[ab])\s*<\//i);
+    if(m) return m[1].replace(/[ab]$/i,c=>c.toLowerCase());
+  }
+  return "";
+}
+function findSystemXml(ref,ctx){
+  if(!ref) return null;
+  const key=String(ref).replace(/\.xml$/i,"");
+  const cands=[];
+  const r1=ctx.rels.get(key)||ctx.rels.get(key.toLowerCase());
+  if(r1) cands.push(r1);
+  cands.push("simulink/systems/"+key+".xml",key+".xml",key);
+  for(const c of cands){
+    if(ctx.files.has(c)) return c;
+  }
+  for(const k of ctx.files.keys()){
+    if(/\.xml$/i.test(k)&&k.split("/").pop().replace(/\.xml$/i,"")===key) return k;
+  }
+  return null;
+}
+function getSystemElement(text){
+  const root=parseXmlNode(text);
+  if(!root) return null;
+  if(elLocal(root)==="System") return root;
+  for(const c of elChildren(root)) if(elLocal(c)==="System") return c;
+  return null;
+}
+function resolveLineEnd(raw,sidMap,ctx){
+  const s=String(raw||"").trim();
+  const m=s.match(/^(\d+)#/);
+  if(m){
+    if(sidMap.has(m[1])) return {sid:m[1],name:sidMap.get(m[1])};
+    if(ctx&&ctx.globalSid.has(m[1])) return {sid:m[1],name:ctx.globalSid.get(m[1])};
+  }
+  return {sid:m?m[1]:"",name:s};
+}
+function collectBranchDsts(el,out){
+  for(const c of elChildren(el)){
+    const t=elLocal(c);
+    if(t==="P"&&elAttr(c,"Name")==="Dst"){ const v=elText(c); if(v) out.push(v); }
+    else if(t==="Branch") collectBranchDsts(c,out);
+  }
+}
+function shortEndName(raw,parentPath){
+  if(raw.startsWith(parentPath+"/")) return raw.slice(parentPath.length+1);
+  const p2=parentPath.replace(/^<root>/,"");
+  if(p2&&raw.startsWith(p2+"/")) return raw.slice(p2.length+1);
+  return raw;
+}
+function addLineEntity(parentPath,srcRaw,dstRaw,sidMap,model,ctx,sourceLabel){
+  const s=resolveLineEnd(srcRaw,sidMap,ctx), d=resolveLineEnd(dstRaw,sidMap,ctx);
+  s.name=shortEndName(s.name,parentPath); d.name=shortEndName(d.name,parentPath);
+  const key=(s.sid||s.name)+"->"+(d.sid||d.name);
+  if(ctx.lineKeys.has(parentPath+"|"+key)) return;
+  ctx.lineKeys.add(parentPath+"|"+key);
+  const sid=s.sid||d.sid||"";
+  const id=parentPath+"/Line|"+key+(sid?"#"+sid:"");
+  const label=(s.name||"?")+" → "+(d.name||"?");
+  addEntity(model,{id,parent:parentPath,path:parentPath+"/"+label,name:label,type:"Line",category:"line",
+    props:{Source:s.name,Destination:d.name,SrcPort:srcRaw,DstPort:dstRaw,SID:sid},source:sourceLabel});
+}
+function parseLineEl(el,parentPath,sidMap,model,ctx,sourceLabel){
+  const p=directP(el); const ea=elAttrs(el); for(const k in ea) if(!(k in p)) p[k]=ea[k];
+  const srcRaw=p.Src||p.Source||"";
+  const dsts=[];
+  if(p.Dst||p.Destination) dsts.push(p.Dst||p.Destination);
+  const branches=elChildren(el).filter(c=>elLocal(c)==="Branch");
+  for(const b of branches) collectBranchDsts(b,dsts);
+  if(srcRaw&&dsts.length){ for(const d of dsts) addLineEntity(parentPath,srcRaw,d,sidMap,model,ctx,sourceLabel); }
+  else if(srcRaw) addLineEntity(parentPath,srcRaw,"",sidMap,model,ctx,sourceLabel);
+  for(const b of branches){
+    const bp=directP(b); const bea=elAttrs(b); for(const k in bea) if(!(k in bp)) bp[k]=bea[k];
+    if(bp.Src){ if(bp.Dst) addLineEntity(parentPath,bp.Src,bp.Dst,sidMap,model,ctx,sourceLabel);
+      else if(srcRaw) addLineEntity(parentPath,bp.Src,srcRaw,sidMap,model,ctx,sourceLabel); }
+  }
+}
+function parseSfObject(el,parentPath,model,ctx,sourceLabel,sfKind){
+  const tag=elLocal(el);
+  const lower=tag.toLowerCase();
+  const a={};
+  for(const c of elChildren(el)) if(elLocal(c)==="P"){ const n=elAttr(c,"Name"); if(n) a[n]=elText(c); }
+  const sid=elAttr(el,"SSID")||elAttr(el,"SID")||elAttr(el,"Id")||elAttr(el,"ID")||a.SSID||"";
+  let nm=a.labelString||a.name||a.Name||elAttr(el,"Name")||(lower==="transition"?(a.Source||"")+"→"+(a.Destination||""):"SF_"+tag);
+  nm=String(nm).split("\n")[0].slice(0,60).trim()||("SF_"+tag);
+  const eid=parentPath+"/SF_"+lower+"|"+(sid||nm+"#"+(++ctx.counter.sf));
+  const props={};
+  for(const k in a) if(!["labelString","name","SSID","SID"].includes(k)) props[k]=a[k];
+  if(a.labelString) props.Text=a.labelString;
+  if(a.position) props.Position=normSfPos(a.position);
+  if(lower==="transition"){
+    const src=elChildren(el).find(c=>elLocal(c)==="src"), dst=elChildren(el).find(c=>elLocal(c)==="dst");
+    const sp=src?attrsOf(src):{}, dp=dst?attrsOf(dst):{};
+    const ss=sp.SSID||a.src||"", ds=dp.SSID||a.dst||"";
+    props.Source=ctx.sfStateNames.get(ss)||ss;
+    props.Destination=ctx.sfStateNames.get(ds)||ds;
+    props.SourceSSID=ss; props.DestinationSSID=ds;
+    if(a.condition) props.Label=a.condition;
+  }
+  if(lower==="state"&&sid) ctx.sfStateNames.set(sid,nm);
+  for(const c of elChildren(el)){
+    if(elLocal(c)==="eml"){
+      const ep=directP(c);
+      if(ep.script) props.Code=ep.script;
+    }
+  }
+  const ent=addEntity(model,{id:eid,parent:parentPath,path:parentPath+"/"+nm,name:nm,type:tag,category:"stateflow",
+    props,sid,source:sourceLabel});
+  for(const c of elChildren(el)){
+    const ct=elLocal(c).toLowerCase();
+    if(ct==="children"){
+      for(const gc of elChildren(c)) if(["state","junction","transition","label","chart","sfun"].includes(elLocal(gc).toLowerCase()))
+        parseSfObject(gc,parentPath,model,ctx,sourceLabel,elLocal(gc).toLowerCase());
+    }else if(["state","junction","transition","label","chart","sfun"].includes(ct)){
+      parseSfObject(c,parentPath,model,ctx,sourceLabel,ct);
+    }
+  }
+  return ent;
+}
+function parseBlockEl(c,parentPath,parentId,model,ctx,sourceLabel,systemFile){
+    const a={}, p=directP(c);
+    for(const k in p) a[k]=p[k];
+    // 属性优先（真实 .slx 用属性形式）
+    const ea=elAttrs(c); for(const k in ea) a[k]=ea[k];
+    const name=a.Name||"", sid=a.SID||"", type=a.BlockType||p.BlockType||"Block";
+    if(!name&&!sid) return null; // 跳过 BlockDefaults / BlockParameterDefaults 中的默认模板块
+    const nm=name||("Block_"+(sid||(++ctx.counter.block)));
+    const eid=parentPath+"/"+nm+"|"+sid;
+    const props={BlockType:type,SID:sid,Position:fmtPos(c),Orientation:a.Orientation||p.Orientation||""};
+    for(const k in p) if(!["Name","SID","BlockType","Position"].includes(k)) props[k]=p[k];
+    const mp=readMaskParams(c); for(const k in mp) props[k]=mp[k];
+    if(sid){ ctx.globalSid.set(sid,parentPath+"/"+nm); }
+    const ent=addEntity(model,{id:eid,parent:parentPath,path:parentPath+"/"+nm,name:nm,type,category:"block",
+      props,sid,source:sourceLabel});
+    ctx.allBlocks.set(nm,ent.path);
+    if(/Stateflow/i.test(type)||/^Chart$/i.test(type)) ctx.chartBlocks.set(nm,ent.path);
+    for(const sc of elChildren(c)){
+      const st=elLocal(sc);
+      if(st==="System"){
+        const ref=elAttr(sc,"Ref");
+        if(ref){
+          const member=findSystemXml(ref,ctx);
+          if(member&&!ctx.seenSystems.has(member)){
+            ctx.seenSystems.add(member);
+            parseSystemEl(getSystemElement(ctx.files.get(member)||""),ent.path,eid,model,ctx,sourceLabel,member);
+          }
+        }else{
+          parseSystemEl(sc,ent.path,eid,model,ctx,sourceLabel,systemFile);
+        }
+      }else if(st==="Block"){
+        // 兼容简化测试样例：<Block> 内部直接嵌套子 <Block>
+        parseBlockEl(sc,ent.path,eid,model,ctx,sourceLabel,systemFile);
+      }else if(["Line","Branch","Annotation"].includes(st)){
+        parseSystemEl(sc,ent.path,eid,model,ctx,sourceLabel,systemFile);
+      }
+    }
+
+}
+function parseSystemEl(el,parentPath,parentId,model,ctx,sourceLabel,systemFile){
+  if(!el) return;
+  const localSid=new Map();
+  for(const c of elChildren(el)){
+    if(elLocal(c)==="Block"){ const sa=elAttrs(c), sp2=directP(c), sn=sa.Name||sp2.Name, ss=sa.SID||sp2.SID; if(sn&&ss) localSid.set(ss,parentPath+"/"+sn); }
+    const tag=elLocal(c);
+    if(tag==="Block"){ parseBlockEl(c,parentPath,parentId,model,ctx,sourceLabel,systemFile); continue; }
+    if(tag==="Line"||tag==="Branch"){
+      parseLineEl(c,parentPath,localSid,model,ctx,sourceLabel);
+      continue;
+    }
+    if(tag==="Annotation"){
+      const p=directP(c), sid=elAttr(c,"SID")||p.SID||"";
+      const text=elAttr(c,"Text")||p.Text||elText(c);
+      if(!text&&!fmtPos(c)) continue;
+      const eid=parentPath+"/Annotation|"+(sid||text.slice(0,40)+"#"+(++ctx.counter.line));
+      addEntity(model,{id:eid,parent:parentPath,path:parentPath+"/Annotation",name:text.slice(0,60)||"(注释)",
+        type:"Annotation",category:"annotation",props:{Text:text,Position:fmtPos(c),SID:sid},sid,source:sourceLabel});
+      continue;
+    }
+    if(["State","Junction","Transition","Chart","Label","Sfun","state","junction","transition","chart"].includes(tag)){
+      parseSfObject(c,parentPath,model,ctx,sourceLabel,tag);
+      continue;
+    }
+    if(DEFAULT_TEMPLATE_TAGS.has(tag)) continue;
+    if(!XML_META_TAGS.has(tag)) ctx.unknown.add(tag);
+    // 未知包装容器内仍可能有真实 System 或 Block，继续下钻
+    if(tag!=="P") for(const sc of elChildren(c)){
+      const st=elLocal(sc);
+      if(["Block","Line","Branch","Annotation","System","state","transition","junction","State","Transition","Junction"].includes(st))
+        parseSystemEl(sc,parentPath,parentId,model,ctx,sourceLabel,systemFile);
+    }
+  }
+}
+function parseConfigParams(text,model,sourceLabel,ctx){
+  if(!text) return;
+  const root=parseXmlNode(text); if(!root) return;
+  const scan=(el)=>{
+    for(const c of elChildren(el)){
+      const t=elLocal(c);
+      if(t==="P"){
+        const n=elAttr(c,"Name"), v=elText(c);
+        if(n&&CFG_PARAM_RE.test(n)){
+          const eid="<config>/"+n;
+          if(!model.entities.has(eid)) addEntity(model,{id:eid,parent:"<config>",path:"<config>/"+n,name:n,
+            type:"Parameter",category:"config",props:{Value:v},source:sourceLabel});
+        }
+      }else if(!DEFAULT_TEMPLATE_TAGS.has(t)) scan(c);
+    }
+  };
+  scan(root);
+}
+function parseStateflowPackage(files,model,ctx,sourceLabel){
+  const machine=files.get("simulink/stateflow/machine.xml")||files.get("simulink/stateflow.xml");
+  if(!machine) return;
+  const root=parseXmlNode(machine); if(!root) return;
+  const chartInstances=new Map();
+  for(const c of elChildren(root)){
+    const t=elLocal(c);
+    if(t==="instance"){
+      const p=directP(c), nm=p.name||"", ch=p.chart||"";
+      if(ch) chartInstances.set(ch,nm);
+    }
+  }
+  const chartRefs=[];
+  const collectCharts=(el)=>{
+    for(const c of elChildren(el)){
+      const t=elLocal(c);
+      if(t==="chart"&&elAttr(c,"Ref")) chartRefs.push({ref:elAttr(c,"Ref"),id:elAttr(c,"id")||""});
+      else collectCharts(c);
+    }
+  };
+  collectCharts(root);
+  for(const entry of chartRefs){
+    const key=entry.ref.replace(/\.xml$/i,"");
+    let member="simulink/stateflow/"+(key.endsWith(".xml")?key:key+".xml");
+    if(!files.has(member)){
+      for(const k of files.keys()) if(/stateflow\/.*chart_.*\.xml$/i.test(k)&&k.includes(key)){ member=k; break; }
+    }
+    const xml=files.get(member); if(!xml) continue;
+    const cro=parseXmlNode(xml); if(!cro) continue;
+    const p=directP(cro);
+    const cName=p.name||chartInstances.get(key.replace(/^chart_/,""))||chartInstances.get(entry.id)||key;
+    const chartPath=ctx.chartBlocks.get(cName)||ctx.allBlocks.get(cName)||("<root>/"+cName);
+    ctx.sfStateNames.clear();
+    if(!ctx.chartBlocks.has(cName)&&!ctx.allBlocks.has(cName)){
+      addEntity(model,{id:chartPath+"|Chart",parent:"<root>",path:chartPath,name:cName,type:"Chart",
+        category:"stateflow",props:{BlockType:"Chart",SID:elAttr(cro,"id")||""},source:sourceLabel});
+    }
+    for(const c of elChildren(cro)){
+      const t=elLocal(c);
+      if(t==="Children"){ for(const gc of elChildren(c)) if(['state','junction','transition'].includes(elLocal(gc).toLowerCase())) parseSfObject(gc,chartPath,model,ctx,sourceLabel,elLocal(gc).toLowerCase()); }
+      else if(t==="state"||t==="junction"||t==="transition") parseSfObject(c,chartPath,model,ctx,sourceLabel,t);
+    }
+  }
+}
+function parseModelPackage(files,name){
+  const model=makeModel(name);
+  const ctx=makeCtx(files);
+  ctx.unknown=model.diag.unknownTags;
+  ctx.source=name;
+  model.diag.mode="slx";
+  model.release=detectRelease(files);
+  model.diag.release=model.release;
+  ctx.rels=collectRels(files);
+  // 统计真实 XML 中的对象总数，用于解析可信度
+  let xmlBlocks=0,xmlObjects=0;
+  for(const [k,v] of files){
+    if(!/\.xml$/i.test(k)) continue;
+    if(/stateflow\//i.test(k)||/stateflow\.xml$/i.test(k)){
+      xmlObjects+=(v.match(/<(?:state|transition|junction)\b/gi)||[]).length;
+      continue;
+    }
+    const clean=v.replace(/<(?:BlockDefaults|BlockParameterDefaults)\b[\s\S]*?<\/\1>/g,"");
+    const b=(clean.match(/<Block\b[^>]*\bSID\s*=/g)||[]).length;
+    xmlBlocks+=b;
+    xmlObjects+=b+(clean.match(/<(?:Line|Branch|Annotation)\b/g)||[]).length;
+  }
+  model.diag.xmlBlocks=xmlBlocks;
+  model.diag.xmlObjects=xmlObjects;
+  const sysFiles=[...files.keys()].filter(k=>/^simulink\/systems\/.*\.xml$/i.test(k));
+  const bd=files.get("simulink/blockdiagram.xml")||"";
+  let rootXml="",rootEl=null,rootFile="";
+  if(files.has("simulink/systems/system_root.xml")){
+    rootFile="simulink/systems/system_root.xml";
+    rootXml=files.get(rootFile);
+    rootEl=getSystemElement(rootXml);
+    model.layout="multi-file";
+  }else if(bd){
+    rootFile="simulink/blockdiagram.xml";
+    rootXml=bd;
+    const broot=parseXmlNode(bd);
+    if(broot){
+      const sysRef=(()=>{ const find=(el)=>{ for(const c of elChildren(el)){ if(elLocal(c)==="System"&&elAttr(c,"Ref")) return elAttr(c,"Ref");
+        const r=find(c); if(r) return r; } return ""; }; return find(broot); })();
+      if(sysRef){
+        const member=findSystemXml(sysRef,ctx);
+        if(member){ rootFile=member; rootXml=files.get(member); rootEl=getSystemElement(rootXml); model.layout="multi-file"; }
+      }
+      if(!rootEl){
+        rootEl=(()=>{ const find=(el)=>{ for(const c of elChildren(el)){ if(elLocal(c)==="System"&&!elAttr(c,"Ref")) return c;
+          const r=find(c); if(r) return r; } return null; }; return find(broot); })();
+        model.layout=rootEl?"inline":"multi-file";
+      }
+    }
+  }
+  if(!rootEl&&bd){
+    const findGraphRoot=(el)=>{
+      for(const c of elChildren(el)){
+        const t=elLocal(c);
+        if(["Block","Line","Annotation","state","transition","junction"].includes(t)) return el;
+        const r=findGraphRoot(c);
+        if(r) return r;
+      }
+      return null;
+    };
+    rootEl=findGraphRoot(parseXmlNode(bd)||{children:[]});
+    if(rootEl){ model.layout="inline"; }
+  }
+  if(!rootEl&&sysFiles.length){
+    rootFile=sysFiles.sort((a,b)=>a.localeCompare(b))[0];
+    rootEl=getSystemElement(files.get(rootFile)||"");
+    model.layout="multi-file";
+  }
+  if(rootEl){
+    ctx.seenSystems.add(rootFile);
+    parseSystemEl(rootEl,"<root>","<root>",model,ctx,name,rootFile);
+  }
+  // 兼容简化测试样例：XML 顶层直接是 Block/Line/Annotation
+  if(model.entities.size===0&&rootXml){
+    for(const [k,v] of files){
+      if(!/\.xml$/i.test(k)) continue;
+      const r=parseXmlNode(v); if(!r) continue;
+      parseSystemEl(r,"<root>","<root>",model,ctx,name,k);
+      if(model.entities.size) break;
+    }
+  }
+  parseStateflowPackage(files,model,ctx,name);
+  parseConfigParams(files.get("simulink/configSet0.xml"),model,name,ctx);
+  for(const [k,v] of files){
+    if(/configSet\d*\.xml$/i.test(k)&&k!=="simulink/configSet0.xml") parseConfigParams(v,model,name,ctx);
+  }
+  if(rootXml) parseConfigParams(rootXml,model,name,ctx);
+  if(model.entities.size===0) throw new Error("未能从 "+name+" 中解析出模型对象，请确认是有效的 .slx / .mdl 文件");
+  return finalizeDiag(model);
+}
+function parseSlxFallback(text,model){
+  model.diag.fallback=true;
+  if(!model.diag.xmlObjects){
+    model.diag.xmlBlocks=(text.match(/<Block\b/g)||[]).length;
+    model.diag.xmlObjects=(text.match(/<(?:Block|Line|Branch|Annotation|State|Junction|Transition)\b/gi)||[]).length;
+  }
+  const ctx=makeCtx(new Map()); ctx.unknown=model.diag.unknownTags; ctx.source=model.name;
+  const re=/<(Block|Line|Annotation|State|Transition|Junction)\b([^>]*)>/g; let m;
+  while((m=re.exec(text))!==null){
+    const tag=m[1], a=attrsFromTag(m[2]);
+    const name=a.Name||a.Text||tag, sid=a.SID||a.Id||"";
+    const eid="<root>/"+name+"|"+sid;
+    addEntity(model,{id:eid,parent:"<root>",path:"<root>/"+name,name,type:a.BlockType||tag,
+      category:tag==="Line"?"line":tag==="Annotation"?"annotation":["State","Transition","Junction"].includes(tag)?"stateflow":"block",
+      props:Object.assign({},a),sid,source:"fallback"});
+  }
+  return finalizeDiag(model);
+}
+// 兼容旧接口：解析单个 XML 字符串（用于单 XML 样例与回退）
+function parseSlxXml(text,model,sourceLabel){
+  const root=parseXmlNode(text);
+  if(!root){ return parseSlxFallback(text,model); }
+  const ctx=makeCtx(new Map()); ctx.unknown=model.diag.unknownTags; ctx.source=sourceLabel||model.name;
+  model.diag.xmlBlocks=(text.match(/<Block\b[^>]*\bSID\s*=/g)||[]).length||(text.match(/<Block\b/g)||[]).length;
+  model.diag.xmlObjects=(text.match(/<(?:Block|Line|Annotation|State|Junction|Transition)\b/gi)||[]).length;
+  const sys=elLocal(root)==="System"?root:(()=>{ const find=(el)=>{ for(const c of elChildren(el)){ if(elLocal(c)==="System"&&!elAttr(c,"Ref")) return c;
+    const r=find(c); if(r) return r; } return null; }; return find(root)||root; })();
+  parseSystemEl(sys,"<root>","<root>",model,ctx,sourceLabel||model.name,"");
+  if(model.entities.size===0) return parseSlxFallback(text,model);
+  return finalizeDiag(model);
+}
+function parseMdlText(text,model){
+  model.diag.mode="mdl";
+  const lines=text.split(/\r?\n/);
+  const stack=[]; let current=null, cfg=false;
+  const grab=(s,key)=>{ const m=s.match(new RegExp('\\b'+key+'\\s+"([^"]*)"')); return m?m[1]:null; };
+  for(let i=0;i<lines.length;i++){
+    const l=lines[i].trim();
+    if(/^Block\s*\{/.test(l)){ current={type:"block",props:{}}; stack.push(current); continue; }
+    if(/^Line\s*\{/.test(l)){ current={type:"line",props:{}}; stack.push(current); continue; }
+    if(/^Annotation\s*\{/.test(l)){ current={type:"annotation",props:{}}; stack.push(current); continue; }
+    if(/^ConfigurationParameters\s*\{/.test(l)){ cfg=true; continue; }
+    if(l==="}"){
+      const done=stack.pop(); current=stack[stack.length-1]||null;
+      if(done&&done.type==="block"&&done.props.Name){
+        const path=done.path||"<root>", nm=done.props.Name, sid=done.props.SID||"";
+        addEntity(model,{id:path+"/"+nm+"|"+sid,parent:path,path:path+"/"+nm,name:nm,type:done.props.BlockType||"Block",
+          category:"block",props:done.props,sid,source:"mdl"});
+        for(const c of done.children||[]) c.parent=path+"/"+nm;
+      }else if(done&&done.type==="line"){
+        addEntity(model,{id:"<root>/Line|"+(done.props.SID||(done.props.Source||"")+"->"+(done.props.Destination||"")),parent:"<root>",
+          path:"<root>/"+(done.props.Source||"?")+" → "+(done.props.Destination||"?"),name:(done.props.Source||"?")+" → "+(done.props.Destination||"?"),
+          type:"Line",category:"line",props:done.props,source:"mdl"});
+      }else if(done&&done.type==="annotation"){
+        addEntity(model,{id:"<root>/Annotation|"+(done.props.SID||done.props.Text||""),parent:"<root>",path:"<root>/Annotation",
+          name:(done.props.Text||"(注释)").slice(0,60),type:"Annotation",category:"annotation",props:done.props,source:"mdl"});
+      }
+      if(!stack.length) cfg=false;
+      continue;
+    }
+    if(current){
+      for(const k of ["Name","BlockType","SID","Source","Destination","SrcPort","DstPort","Text","Position","Orientation"]){
+        const v=grab(l,k); if(v!==null) current.props[k]=v;
+      }
+      const p=l.match(/^\w+\s+"([^"]+)"\s+"([^"]*)"$/);
+      if(p&&cfg) addEntity(model,{id:"<config>/"+p[1],parent:"<config>",path:"<config>/"+p[1],name:p[1],type:"Parameter",category:"config",props:{Value:p[2]},source:"mdl"});
+    }
+  }
+  return finalizeDiag(model);
+}
+
+async function parseModelFile(file){
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const name=file.name||"model.slx";
+  if(/\.mdl$/i.test(name)){ const m=makeModel(name); parseMdlText(new TextDecoder().decode(bytes),m); return m; }
+  return parseModelPackage(await readZip(bytes),name);
+}
+/* ---------- 4. 图元级差分引擎 ---------- */
+const state={
+  base:null,cmp:null,diff:null,currentPath:"<root>",
+  zoom:1,panX:20,panY:20,sideBySide:true,
+  activeCat:"all",selectedId:null,filter:"",
+  ignorePos:false,showUnchanged:true,
+  lastReportHtml:"",versions:[],gitRepoInfo:"",pendingBase:null,pendingCmp:null
+};
+function computeDiff(base,cmp,opt){
+  const ids=new Set([...base.entities.keys(),...cmp.entities.keys()]);
+  const items=[]; const changedParents=new Set();
+  const stats={add:0,del:0,chg:0,same:0};
+  const warnings=[]; const renames=[];
+  const rawAdd=[], rawDel=[];
+  for(const id of ids){
+    const a=base.entities.get(id), b=cmp.entities.get(id);
+    let status="same", propDiffs=[];
+    if(!a) status="add";
+    else if(!b) status="del";
+    else{
+      const keys=new Set([...Object.keys(a.props||{}),...Object.keys(b.props||{})]);
+      for(const k of keys){
+        if(opt.ignorePos&&LAYOUT_PROPS.has(k)) continue;
+        const va=(a.props||{})[k]??"", vb=(b.props||{})[k]??"";
+        if(String(va)!==String(vb)) propDiffs.push({k,old:String(va),new:String(vb)});
+      }
+      status=propDiffs.length?"chg":"same";
+    }
+    const ref=a||b;
+    const item={id,status,parent:ref.parent,path:ref.path,name:ref.name,type:ref.type,category:ref.category,
+      propDiffs,entityA:a,entityB:b,hasChildChange:false,renamed:false,moved:false,sid:ref.sid||""};
+    items.push(item); stats[status]++;
+    if(status==="add") rawAdd.push(item);
+    else if(status==="del") rawDel.push(item);
+  }
+  // SID 主键匹配：识别重命名 / 移动，消除「改名被误判为一删一增」
+  const sidAdd=new Map(), sidDel=new Map();
+  for(const it of rawAdd){ const s=it.entityB&&it.entityB.sid; if(s){ if(!sidAdd.has(s)) sidAdd.set(s,[]); sidAdd.get(s).push(it); } }
+  for(const it of rawDel){ const s=it.entityA&&it.entityA.sid; if(s){ if(!sidDel.has(s)) sidDel.set(s,[]); sidDel.get(s).push(it); } }
+  const consumedAdd=new Set(), consumedDel=new Set();
+  for(const [sid,dl] of sidDel){
+    const al=sidAdd.get(sid);
+    if(!al) continue;
+    if(al.length!==1||dl.length!==1){
+      warnings.push("SID "+sid+" 在两侧出现重复对象，已跳过自动匹配");
+      continue;
+    }
+    const di=dl[0], ai=al[0], a=di.entityA, b=ai.entityB;
+    if(a.category!==b.category||a.type!==b.type){
+      warnings.push("SID "+sid+" 类型不一致("+a.type+" → "+b.type+")，按删除+新增处理");
+      continue;
+    }
+    const pdiffs=[];
+    const keys=new Set([...Object.keys(a.props||{}),...Object.keys(b.props||{})]);
+    for(const k of keys){
+      if(opt.ignorePos&&LAYOUT_PROPS.has(k)) continue;
+      const va=(a.props||{})[k]??"", vb=(b.props||{})[k]??"";
+      if(String(va)!==String(vb)) pdiffs.push({k,old:String(va),new:String(vb)});
+    }
+    const renamed=a.name!==b.name, moved=a.parent!==b.parent;
+    if(renamed) pdiffs.unshift({k:"Name",old:a.name,new:b.name});
+    if(moved) pdiffs.unshift({k:"(所在层级)",old:a.parent,new:b.parent});
+    const merged={id:ai.id,status:"chg",parent:b.parent,path:b.path,name:b.name,type:b.type,category:b.category,
+      propDiffs:pdiffs,entityA:a,entityB:b,hasChildChange:false,renamed,moved,sid};
+    di.mergedInto=merged.id; ai.mergedInto=merged.id;
+    items.push(merged); stats.chg++; stats.add--; stats.del--;
+    consumedAdd.add(ai.id); consumedDel.add(di.id);
+    if(renames.length<200) renames.push({sid,from:a.name,to:b.name,path:b.path,fromId:di.id,toId:ai.id});
+    if(renamed) warnings.push("重命名(SID "+sid+")："+a.name+" → "+b.name);
+    if(moved) warnings.push("移动层级(SID "+sid+")："+a.parent+" → "+b.parent);
+  }
+  // 同名但 SID 不同：提示可能重建或 SID 重排，不强行合并
+  const remainAdd=new Map(), remainDel=new Map();
+  for(const it of rawAdd) if(!consumedAdd.has(it.id)) remainAdd.set(it.parent+"/"+it.name,it);
+  for(const it of rawDel) if(!consumedDel.has(it.id)) remainDel.set(it.parent+"/"+it.name,it);
+  for(const k of remainAdd.keys()) if(remainDel.has(k)) warnings.push("同名但 SID 不同："+k+"（可能为模块重建或 SID 重排）");
+  const finalItems=items.filter(i=>!i.mergedInto);
+  for(const it of finalItems){
+    if(it.status==="same") continue;
+    let p=it.parent;
+    while(p&&p!=="<root>"&&p!=="<config>"){
+      changedParents.add(p);
+      const i=p.lastIndexOf("/"); p=i<0?"<root>":p.slice(0,i);
+    }
+  }
+  for(const it of finalItems) if(it.status==="same"&&changedParents.has(it.path)) it.hasChildChange=true;
+  finalItems.sort((x,y)=>{
+    const rank={chg:0,add:1,del:2,same:3};
+    if(rank[x.status]!==rank[y.status]) return rank[x.status]-rank[y.status];
+    return x.path.localeCompare(y.path);
+  });
+  return {items:finalItems,byId:new Map(finalItems.map(i=>[i.id,i])),changedParents,stats,warnings,renames};
+}
+function statusColor(st,hasChild){
+  if(st==="add") return getVar("--add");
+  if(st==="del") return getVar("--del");
+  if(st==="chg"||hasChild) return getVar("--chg");
+  return getVar("--ctx");
+}
+function getVar(n){ return getComputedStyle(document.body).getPropertyValue(n).trim(); }
+
+/* ---------- 5. SVG 分层图形渲染 ---------- */
+function entitiesAtPath(model,path){
+  const out=[];
+  for(const [id,e] of model.entities) if(e.parent===path) out.push(e);
+  return out;
+}
+function isContainer(e){
+  if(!e) return false;
+  if(CONTAINER_TYPES.has(e.type)||/Chart|SubSystem|Function|Mask/i.test(e.type)) return true;
+  return false;
+}
+function hasChildren(model,path){
+  for(const e of model.entities.values()) if(e.parent===path) return true;
+  return false;
+}
+function parsePosition(props){
+  const s=props&&props.Position;
+  if(!s) return null;
+  const m=String(s).match(/\[?\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*\]?/);
+  if(!m) return null;
+  const x1=+m[1],y1=+m[2],x2=+m[3],y2=+m[4];
+  return {x:x1,y:y1,w:Math.abs(x2-x1),h:Math.abs(y2-y1),cx:(x1+x2)/2,cy:(y1+y2)/2};
+}
+function parsePoints(props){
+  const raw=props&&(props.Points||props.points);
+  if(!raw) return null;
+  const nums=String(raw).match(/-?\d+(?:\.\d+)?/g);
+  if(!nums||nums.length<4) return null;
+  const pts=[];
+  for(let i=0;i+1<nums.length;i+=2) pts.push([+nums[i],+nums[i+1]]);
+  return pts.length>=2?pts:null;
+}
+function portNum(s){
+  const m=String(s||"").match(/#(?:in|out):(\d+)/);
+  return m?+m[1]:1;
+}
+function edgePoint(n,other,k,out){
+  const horiz=Math.abs(other.cx-n.cx)>=Math.abs(other.cy-n.cy);
+  const frac=k>1?0.2+0.6*((k-1)/Math.max(3,k)):0.5;
+  if(horiz){
+    const right=other.cx>n.cx;
+    return [n.x+(out?(right?n.w:0):(right?0:n.w)), n.y+n.h*frac];
+  }
+  const down=other.cy>n.cy;
+  return [n.x+n.w*frac, n.y+(out?(down?n.h:0):(down?0:n.h))];
+}
+function layoutNodes(entries,diff){
+  // 1:1 忠实还原 .slx 的 Position 坐标与宽高；不做 clamp、不压缩跨度、不重排
+  const nodes=[],byName=new Map(),bySid=new Map();
+  const PAD=48;
+  const drawables=entries.filter(e=>e.category!=="line"&&!(e.category==="stateflow"&&e.type==="Transition"));
+  const placed=[];
+  let autoIdx=0;
+  for(const e of drawables){
+    const pos=parsePosition(e.props);
+    const junc=e.category==="stateflow"&&e.type==="Junction";
+    const defW=junc?18:(e.category==="annotation"?120:(isContainer(e)?100:60));
+    const defH=junc?18:(e.category==="annotation"?30:24);
+    if(pos&&isFinite(pos.x)&&isFinite(pos.y)&&pos.w>0&&pos.h>0){
+      placed.push({e,x:pos.x,y:pos.y,w:Math.max(6,pos.w),h:Math.max(6,pos.h),real:true});
+    }else{
+      placed.push({e,w:defW,h:defH,real:false,autoIdx:autoIdx++});
+    }
+  }
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(const p of placed) if(p.real){
+    minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);
+    maxX=Math.max(maxX,p.x+p.w);maxY=Math.max(maxY,p.y+p.h);
+  }
+  if(!isFinite(minX)){minX=0;minY=0;maxX=600;maxY=320;}
+  const autoBaseY=maxY+70;
+  const ox=minX-PAD,oy=minY-PAD;
+  for(const p of placed){
+    let x=p.x,y=p.y;
+    if(!p.real){const c=p.autoIdx%4,r=Math.floor(p.autoIdx/4);x=minX+c*150;y=autoBaseY+r*60;}
+    const it=diff?diff.byId.get(p.e.id):null;
+    const st=it?it.status:"same";
+    const n={id:p.e.id,e:p.e,status:st,hasChild:it?it.hasChildChange:false,
+      x:x-ox,y:y-oy,w:p.w,h:p.h,cx:x-ox+p.w/2,cy:y-oy+p.h/2};
+    nodes.push(n);
+    byName.set(p.e.name,n);byName.set(p.e.path,n);
+    if(p.e.sid)bySid.set(String(p.e.sid),n);
+  }
+  return{nodes,byName,bySid,ox,oy,lines:entries.filter(e=>e.category==="line"),transitions:entries.filter(e=>e.category==="stateflow"&&e.type==="Transition"),width:Math.max(620,maxX-ox+PAD),height:Math.max(360,Math.max(maxY,autoBaseY)-oy+PAD)};
+}
+function esc(s){
+  return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+}
+function renderPane(svg,model,path,side){
+  if(!model||!state.diff){ svg.innerHTML=""; return; }
+  const map=new Map();
+  for(const e of entitiesAtPath(model,path)) map.set(e.id,e);
+  const renamedFrom=new Set(state.diff.renames.map(r=>r.fromId)), renamedTo=new Set(state.diff.renames.map(r=>r.toId));
+  if(side==="cmp"){
+    for(const e of entitiesAtPath(state.base,path)) if(!map.has(e.id)&&!renamedFrom.has(e.id)) map.set(e.id,e);
+  }else{
+    for(const e of entitiesAtPath(state.cmp,path)) if(!map.has(e.id)&&!renamedTo.has(e.id)) map.set(e.id,e);
+  }
+  let entries=[...map.values()];
+  if(side==="base"){
+    const cmpIds=new Set(entitiesAtPath(state.cmp,path).map(e=>e.id));
+    entries=entries.filter(e=>!cmpIds.has(e.id)||state.diff.byId.get(e.id)?.status!=="add");
+  }
+  if(!state.showUnchanged){
+    entries=entries.filter(e=>{ const it=state.diff.byId.get(e.id); return it&&it.status!=="same"||renamedFrom.has(e.id); });
+  }
+  const lay=layoutNodes(entries,state.diff);
+  if(side==="base") for(const n of lay.nodes) if(renamedFrom.has(n.id)) n.status="chg";
+  const add=getVar("--add"),del=getVar("--del"),chg=getVar("--chg"),ctx=getVar("--ctx");
+  const panel=getVar("--panel"),panel2=getVar("--panel2"),text=getVar("--text");
+  let s=`<defs><marker id="ar_${side}" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="${ctx}"/></marker></defs>`;
+  s+=`<g class="viewport" transform="translate(${state.panX},${state.panY}) scale(${state.zoom})">`;
+  // 信号线：优先 Points 折线，其次按真实 SID 端口位置走直角线
+  const lineStatus=e=>{const it=state.diff.byId.get(e.id);return{status:it?it.status:"same",hasChild:it?it.hasChildChange:false};};
+  for(const e of lay.lines){
+    const {status,hasChild}=lineStatus(e);
+    const p=e.props||{},col=statusColor(status,hasChild);
+    const dash=status==="del"?'stroke-dasharray="5 4"':"";
+    const pts=parsePoints(p),ox=lay.ox,oy=lay.oy;
+    let d=null;
+    if(pts){
+      d="M"+(pts[0][0]-ox)+","+(pts[0][1]-oy)+pts.slice(1).map(q=>" L"+(q[0]-ox)+","+(q[1]-oy)).join("");
+    }else{
+      const sidOf=s=>{const m=String(s||"").match(/^(\d+)#/);return m?m[1]:null;};
+      const shortName=s=>String(s||"").split("→")[0].trim();
+      const src=lay.bySid.get(sidOf(p.SrcPort)||String(p.SID||""))||lay.byName.get(shortName(p.Source));
+      const dstN=lay.bySid.get(sidOf(p.DstPort))||lay.byName.get(shortName(p.Destination));
+      if(src&&dstN){
+        const a=edgePoint(src,dstN,portNum(p.SrcPort),true);
+        const b=edgePoint(dstN,src,portNum(p.DstPort),false);
+        const mx=(a[0]+b[0])/2;
+        d=`M${a[0]},${a[1]} L${mx},${a[1]} L${mx},${b[1]} L${b[0]},${b[1]}`;
+      }
+    }
+    if(d) s+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="${status==="same"?1.2:2}" ${dash} marker-end="url(#ar_${side})"/>`;
+  }
+  let ti=0;
+  for(const n of lay.transitions){
+    const p=n.e.props||{};
+    const src=lay.byName.get(p.Source),dst=lay.byName.get(p.Destination);
+    if(!src||!dst) continue;
+    const col=statusColor(n.status,n.hasChild);
+    const off=(ti%3)*20; ti++;
+    const mx=(src.cx+dst.cx)/2,my=(src.cy+dst.cy)/2-18-off;
+    s+=`<path d="M${src.cx},${src.cy} Q${mx},${my} ${dst.cx},${dst.cy}" fill="none" stroke="${col}" stroke-width="${n.status==="same"?1.2:2}" ${n.status==="add"?'stroke-dasharray="5 3"':""} marker-end="url(#ar_${side})"/>`;
+    if(p.Label||p.Text) s+=`<text x="${mx}" y="${my-4}" text-anchor="middle" class="node-label" fill="${text}">${esc(String(p.Label||p.Text).slice(0,48))}</text>`;
+  }
+  const orderedNodes=lay.nodes.filter(n=>n.status!=="del").concat(lay.nodes.filter(n=>n.status==="del"));
+  for(const n of orderedNodes){
+    const e=n.e;
+    if(e.category==="line"||(e.category==="stateflow"&&e.type==="Transition")) continue;
+    const col=statusColor(n.status,n.hasChild);
+    const isDelGhost=side==="cmp"&&n.status==="del";
+    const isAddGhost=side==="base"&&n.status==="add";
+    const fill=isDelGhost||isAddGhost?panel2:(n.status==="add"?getVar("--add-bg"):n.status==="del"?getVar("--del-bg"):n.status==="chg"||n.hasChild?getVar("--chg-bg"):panel);
+    const strokeW=(n.status==="same"&&!n.hasChild)?1.1:2.1;
+    const dash=isDelGhost||isAddGhost?'stroke-dasharray="5 4"':"";
+    const x=n.x,y=n.y,w=n.w,h=n.h;
+    const canDrill=isContainer(e)||hasChildren(state.base,e.path)||hasChildren(state.cmp,e.path);
+    const cls="md-node"+(canDrill?" drill":"")+(state.selectedId===n.id?" selected":"");
+    if(e.category==="stateflow"&&e.type==="Junction"){
+      s+=`<circle class="${cls}" data-id="${esc(n.id)}" data-path="${esc(n.e.path)}" cx="${n.cx}" cy="${n.cy}" r="${Math.max(4,Math.min(9,w/2))}" fill="${fill}" stroke="${col}" stroke-width="${strokeW}" ${dash}/>`;
+    }else if(e.category==="annotation"){
+      s+=`<g class="${cls}" data-id="${esc(n.id)}" data-path="${esc(n.e.path)}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${fill}" stroke="${col}" stroke-width="${strokeW}" stroke-dasharray="3 3"/><text x="${x+5}" y="${y+13}" class="node-label" fill="${text}">${esc(String(e.props.Text||"").slice(0,Math.max(6,Math.floor(w/7))))}</text></g>`;
+    }else{
+      const sf=e.category==="stateflow";
+      const compact=h<26||w<50;
+      const fs=Math.max(6,Math.min(11,h*0.52));
+      const maxChars=Math.max(3,Math.floor((w-6)/(fs*0.62)));
+      s+=`<g class="${cls}" data-id="${esc(n.id)}" data-path="${esc(n.e.path)}">`;
+      s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${sf?8:3}" fill="${fill}" stroke="${col}" stroke-width="${strokeW}" ${dash}/>`;
+      if(!compact){
+        const bh=Math.min(15,h*0.34);
+        s+=`<rect x="${x}" y="${y}" width="${w}" height="${bh}" rx="2" fill="${col}" opacity=".14"/>`;
+        s+=`<text x="${x+5}" y="${y+bh-3}" class="node-label" fill="${col}" font-weight="700">${esc(String(e.type||"").slice(0,Math.max(4,Math.floor(w/6))))}</text>`;
+        s+=`<text x="${x+5}" y="${y+bh+(h-bh)/2+3}" class="node-label" fill="${text}" font-weight="600">${esc(String(e.name||"").slice(0,maxChars))}</text>`;
+        if(canDrill&&h>52)s+=`<text x="${x+5}" y="${y+h-5}" text-anchor="start" font-size="8" font-family="monospace" fill="${col}">双击进入 ↗</text>`;
+      }else{
+        const lx=n.cx,ly=n.cy+fs*.35;
+        const txt=esc(String(e.name||""));
+        if(compact)s+=`<text x="${n.cx}" y="${y+h+11}" text-anchor="middle" font-size="10" font-family="monospace" fill="${n.status==="same"?text:col}" stroke="#ffffff" stroke-width="2.5" paint-order="stroke" font-weight="${n.status==="same"?"500":"700"}">${txt}</text>`;
+        else s+=`<text x="${lx}" y="${ly}" text-anchor="middle" font-size="${fs}" font-family="monospace" fill="${text}" font-weight="${n.status==="same"?"500":"700"}">${txt}</text>`;
+      }
+      s+=`</g>`;
+    }
+  }
+  s+=`</g>`;
+  if(!entries.length) s+=`<text x="40" y="42" font-size="13" font-family="monospace" fill="${ctx}">该层级无对象（空子系统），请点击「↑ 上层」返回</text>`;
+  svg.innerHTML=s;
+  return lay;
+}
+function renderAll(){
+  if(!state.diff){ renderPane(document.getElementById("svgBase"),state.base,"<root>","base"); renderPane(document.getElementById("svgCmp"),state.cmp,"<root>","cmp"); return; }
+  const crumb=document.getElementById("crumb");
+  crumb.innerHTML="当前层级：<b>"+esc(state.currentPath)+"</b>"+(state.currentPath!=="<root>"?' <button style="padding:1px 6px;font-size:10px" id="btnCrumbUp">↑ 上层</button>':"");
+  const up=document.getElementById("btnCrumbUp"); if(up) up.onclick=goUp;
+  renderPane(document.getElementById("svgBase"),state.base,state.currentPath,"base");
+  renderPane(document.getElementById("svgCmp"),state.cmp,state.currentPath,"cmp");
+  renderList();
+}
+function renderList(){
+  const holder=document.getElementById("diffList");
+  if(!state.diff){ holder.innerHTML='<div class="empty">导入两个 .slx 模型，或点击「加载演示模型」开始对比</div>'; return; }
+  const st=state.diff.stats;
+  document.getElementById("stAdd").textContent=st.add;
+  document.getElementById("stDel").textContent=st.del;
+  document.getElementById("stChg").textContent=st.chg;
+  document.getElementById("stCtx").textContent=st.same;
+  const cat=state.activeCat, q=state.filter.trim().toLowerCase();
+  let items=state.diff.items.filter(i=>i.status!=="same"||i.hasChildChange);
+  if(cat!=="all") items=items.filter(i=>i.category===cat);
+  if(q) items=items.filter(i=>(i.path+" "+i.name+" "+i.propDiffs.map(d=>d.k+"="+d.old+"→"+d.new).join(" ")).toLowerCase().includes(q));
+  document.getElementById("listCount").textContent=items.length+" 项";
+  for(const b of document.querySelectorAll("#tabs button")){
+    const c=b.dataset.cat;
+    const n=state.diff.items.filter(i=>i.status!=="same"&&(c==="all"||i.category===c)).length;
+    b.querySelector(".cnt").textContent="("+n+")";
+  }
+  if(!items.length){ holder.innerHTML='<div class="empty">该分类下没有差异</div>'; return; }
+  const label={add:"新增",del:"删除",chg:"修改",same:"子层变更"};
+  holder.innerHTML=items.map(i=>{
+    const props=i.propDiffs.length?i.propDiffs.map(d=>`<div class="kv"><span class="k">${esc(d.k)}</span><span class="old">${esc(d.old.slice(0,60))}</span><span class="new">${esc(d.new.slice(0,60))}</span></div>`).join(""):"";
+    const stLbl=i.status==="chg"&&i.renamed?"重命名":(i.status==="chg"&&i.moved?"移动":label[i.status]);
+    return `<div class="diffitem ${i.status} ${state.selectedId===i.id?"sel":""}" data-id="${esc(i.id)}" data-parent="${esc(i.parent)}">
+      <div class="row1"><span class="badge ${i.status}">${stLbl}</span><b>${esc(i.name)}</b><span style="margin-left:auto;color:var(--muted);font-size:10px">${esc(i.type)}</span></div>
+      <div class="path">${esc(i.path)}</div>
+      ${props?`<div class="props"><div class="kv" style="border:none"><span class="k">属性</span><span class="old">Base</span><span class="new">Compare</span></div>${props}</div>`:""}
+    </div>`;
+  }).join("");
+}
+function goUp(){
+  if(state.currentPath==="<root>") return;
+  const i=state.currentPath.lastIndexOf("/");
+  state.currentPath=i<0?"<root>":state.currentPath.slice(0,i);
+  state.panX=20; state.panY=20; state.zoom=1;
+  fitView(); renderAll();
+}
+function drillInto(path){
+  if(!path||path==="<root>"||path==="<config>") return;
+  const a=entitiesAtPath(state.base,path), b=entitiesAtPath(state.cmp,path);
+  const ent=[...state.base.entities.values(),...state.cmp.entities.values()].find(e=>e.path===path);
+  if(!a.length&&!b.length&&!(ent&&isContainer(ent))) return;
+  state.currentPath=path; state.panX=20; state.panY=20; state.zoom=1;
+  fitView(); renderAll();
+  toast("进入层级："+path);
+}
+function fitView(){
+  if(!state.base||!state.cmp) return;
+  const svg=document.getElementById("svgCmp");
+  const wrap=svg.parentElement;
+  const entries=new Map();
+  for(const e of entitiesAtPath(state.base,state.currentPath)) entries.set(e.id,e);
+  for(const e of entitiesAtPath(state.cmp,state.currentPath)) entries.set(e.id,e);
+  const lay=layoutNodes([...entries.values()],state.diff);
+  const w=wrap.clientWidth||700,h=wrap.clientHeight||420;
+  state.zoom=Math.max(.25,Math.min(1.6,Math.min(w/lay.width,h/lay.height)*.92));
+  state.panX=(w-lay.width*state.zoom)/2; state.panY=(h-lay.height*state.zoom)/2;
+}
+function selectEntity(id,scrollList){
+  state.selectedId=id;
+  const it=state.diff&&state.diff.byId.get(id);
+  if(it){
+    document.querySelectorAll(".diffitem").forEach(el=>{
+      el.classList.toggle("sel",el.dataset.id===id);
+      if(el.dataset.id===id){ el.classList.add("open"); if(scrollList) el.scrollIntoView({block:"nearest"}); }
+    });
+  }
+  // 仅切换选中态，不重建 SVG DOM，避免打断双击下钻
+  document.querySelectorAll("svg.canvas [data-id]").forEach(el=>el.classList.toggle("selected",el.dataset.id===id));
+}
+/* ---------- 6. Git 版本对比（本地 loose objects 直读 / 多版本文件） ---------- */
+async function readDirectoryHandle(handle,out,prefix,limit){
+  if(out.count>limit) return;
+  for await(const [name,child] of handle.entries()){
+    if(out.count>limit) return;
+    const p=prefix?prefix+"/"+name:name;
+    if(child.kind==="directory"){
+      // 跳过 node_modules 等无关目录，只关注 .git
+      if(!prefix&&name!==".git") continue;
+      await readDirectoryHandle(child,out,p,limit);
+    }else if(child.kind==="file"){
+      const f=await child.getFile();
+      if(f.size>30*1024*1024) continue;
+      out.map.set(p,f); out.count++;
+    }
+  }
+}
+function zlibInflate(bytes){
+  return new Promise(async(resolve,reject)=>{
+    try{
+      const ds=new DecompressionStream("deflate");
+      const buf=await new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer();
+      resolve(new Uint8Array(buf));
+    }catch(e){ reject(e); }
+  });
+}
+function parseGitObject(bytes){
+  const z=bytes.indexOf(0);
+  if(z<0) throw new Error("Git 对象格式错误");
+  const head=new TextDecoder().decode(bytes.subarray(0,z));
+  const sp=head.indexOf(" ");
+  return {type:head.slice(0,sp),size:+head.slice(sp+1),body:bytes.subarray(z+1)};
+}
+function hexToBytes(hex){
+  const a=new Uint8Array(hex.length/2);
+  for(let i=0;i<a.length;i++) a[i]=parseInt(hex.substr(i*2,2),16);
+  return a;
+}
+function bytesToHex(b){ return [...b].map(x=>x.toString(16).padStart(2,"0")).join(""); }
+async function loadGitRepository(){
+  if(typeof showDirectoryPicker==="undefined") throw new Error("当前浏览器不支持目录选择，请使用「导入多个版本 .slx 文件」模式");
+  const dir=await showDirectoryPicker({mode:"read"});
+  const out={map:new Map(),count:0};
+  await readDirectoryHandle(dir,out,"",12000);
+  const files=out.map;
+  const head=files.get(".git/HEAD");
+  if(!head) throw new Error("所选目录不是 Git 仓库（未找到 .git/HEAD）");
+  const headText=await head.text();
+  let sha=headText.trim().startsWith("ref:")?headText.trim().slice(4).trim():headText.trim();
+  const objCache=new Map();
+  async function getObject(h){
+    if(objCache.has(h)) return objCache.get(h);
+    const f=files.get(".git/objects/"+h.slice(0,2)+"/"+h.slice(2));
+    if(!f) return null;
+    const raw=new Uint8Array(await f.arrayBuffer());
+    const o=parseGitObject(await zlibInflate(raw));
+    objCache.set(h,o); return o;
+  }
+  async function resolveRef(r){
+    if(files.has(r)) return (await files.get(r).text()).trim();
+    const packed=files.get(".git/packed-refs");
+    if(packed){
+      const txt=await packed.text();
+      const line=txt.split(/\r?\n/).find(l=>l.endsWith(" "+r));
+      if(line) return line.split(" ")[0];
+    }
+    return null;
+  }
+  let c=sha;
+  if(!/^[0-9a-f]{40}$/i.test(c)) c=await resolveRef(c);
+  if(!c) throw new Error("无法解析 Git HEAD 引用（pack 压缩对象暂不支持，请使用多版本文件模式）");
+  const commits=[];
+  for(let i=0;i<40&&c;i++){
+    const o=await getObject(c);
+    if(!o||o.type!=="commit") break;
+    const txt=new TextDecoder().decode(o.body);
+    const tree=(txt.match(/^tree ([0-9a-f]{40})/m)||[])[1];
+    const parent=(txt.match(/^parent ([0-9a-f]{40})/m)||[])[1];
+    const msg=(txt.split("\n\n")[1]||"").trim().split("\n")[0]||"(无提交说明)";
+    commits.push({sha:c,tree,msg});
+    c=parent;
+  }
+  const versions=[];
+  async function walkTree(treeSha,prefix){
+    const o=await getObject(treeSha);
+    if(!o||o.type!=="tree") return;
+    const b=o.body; let i=0;
+    while(i<b.length){
+      const sp=b.indexOf(32,i), nul=b.indexOf(0,sp);
+      if(sp<0||nul<0) break;
+      const mode=new TextDecoder().decode(b.subarray(i,sp));
+      const name=new TextDecoder().decode(b.subarray(sp+1,nul));
+      const h=bytesToHex(b.subarray(nul+1,nul+21));
+      i=nul+21;
+      const full=prefix?prefix+"/"+name:name;
+      if(mode==="40000") await walkTree(h,full);
+      else if(/\.slx$/i.test(name)){
+        const blob=await getObject(h);
+        if(blob&&blob.type==="blob"){
+          versions.push({label:commits.length?commits[0].sha.slice(0,8)+" · "+commits[0].msg+" · "+full:full,
+            fileName:full,bytes:blob.body,commit:commits[0]});
+        }
+      }
+    }
+  }
+  for(let ci=0;ci<commits.length&&versions.length<120;ci++){
+    const cur=commits[ci];
+    // walkTree 内使用闭包记录当前 commit
+    const before=versions.length;
+    await (async()=>{
+      const saved=commits[0]; commits[0]=cur;
+      try{ await walkTree(cur.tree,""); }finally{ commits[0]=saved; }
+    })();
+    if(versions.length===before&&ci>3) break;
+  }
+  if(!versions.length) throw new Error("仓库历史中未找到 .slx 文件（若为 pack 压缩，请改用多版本文件模式）");
+  return versions;
+}
+function setupVersionSelects(versions,title){
+  state.versions=versions;
+  const a=document.getElementById("gitBaseSel"), b=document.getElementById("gitCmpSel");
+  const opts=versions.map((v,i)=>`<option value="${i}">${esc(v.label)}</option>`).join("");
+  a.innerHTML=opts; b.innerHTML=opts;
+  if(versions.length>1){ a.selectedIndex=versions.length-1; b.selectedIndex=0; }
+  document.getElementById("gitVersionArea").style.display="block";
+  document.getElementById("gitFileSelHint").textContent=title+" · 共 "+versions.length+" 个历史版本，请选择 Base 与 Compare";
+  document.getElementById("doGitCompare").disabled=false;
+}
+async function versionToModel(v){
+  const fake={name:v.fileName||"version.slx",arrayBuffer:async()=>v.bytes.buffer.slice(v.bytes.byteOffset,v.bytes.byteOffset+v.bytes.byteLength)};
+  return parseModelFile(fake);
+}
+
+/* ---------- 7. 自包含交互式分层 HTML 变更报告 ---------- */
+/* 报告运行时：内嵌到导出 HTML 中，离线可双击下钻任意层级、悬停查看标定量变更 */
+function reportRuntime(){
+  const DATA=JSON.parse(document.getElementById("mddiff-data").textContent);
+  const COL={add:"#16a34a",del:"#dc2626",chg:"#eab308",same:"#94a3b8"};
+  const FILL={add:"#f0fdf4",del:"#fef2f2",chg:"#fefce8",same:"#ffffff"};
+  const LBL={add:"新增",del:"删除",chg:"修改",same:"子层变更"};
+  const CATS={all:"全部",block:"模块",line:"信号线",annotation:"注释",stateflow:"Stateflow",config:"配置"};
+  const CONTAINER=new Set(["SubSystem","Chart","ModelReference","SFunction","Stateflow","SFun","FunctionCall","TriggeredSubSystem","EnabledSubSystem","MaskSubsys"]);
+  const $=id=>document.getElementById(id);
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
+  function parsePos(props){
+    const s=props&&props.Position; if(!s) return null;
+    const m=String(s).match(/\[?\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*\]?/);
+    if(!m) return null;
+    const x1=+m[1],y1=+m[2],x2=+m[3],y2=+m[4];
+    return {x:x1,y:y1,w:Math.abs(x2-x1),h:Math.abs(y2-y1),cx:(x1+x2)/2,cy:(y1+y2)/2};
+  }
+  function parsePoints(props){
+    const raw=props&&(props.Points||props.points); if(!raw) return null;
+    const nums=String(raw).match(/-?\d+(?:\.\d+)?/g);
+    if(!nums||nums.length<4) return null;
+    const pts=[]; for(let i=0;i+1<nums.length;i+=2) pts.push([+nums[i],+nums[i+1]]);
+    return pts.length>=2?pts:null;
+  }
+  function portNum(s){const m=String(s||"").match(/#(?:in|out):(\d+)/);return m?+m[1]:1;}
+  function sidOf(s){const m=String(s||"").match(/^(\d+)#/);return m?m[1]:null;}
+  function shortName(s){return String(s||"").split("→")[0].trim();}
+  function lineEnds(p,lay){
+    const src=lay.bySid.get(sidOf(p.SrcPort)||String(p.SID||""))||lay.byName.get(shortName(p.Source));
+    const dst=lay.bySid.get(sidOf(p.DstPort))||lay.byName.get(shortName(p.Destination));
+    return {src,dst};
+  }
+  function edgePoint(n,other,k,out){
+    const horiz=Math.abs(other.cx-n.cx)>=Math.abs(other.cy-n.cy);
+    const frac=k>1?0.2+0.6*((k-1)/Math.max(3,k)):0.5;
+    if(horiz){const right=other.cx>n.cx;return [n.x+(out?(right?n.w:0):(right?0:n.w)),n.y+n.h*frac];}
+    const down=other.cy>n.cy;
+    return [n.x+n.w*frac,n.y+(out?(down?n.h:0):(down?0:n.h))];
+  }
+  let secIdx=0, curPath="<root>", zoom=1, panX=0, panY=0, selected=null, diffOnly=false, curCat="all", filter="", fitScale=1;
+  const sec=()=>DATA.sections[secIdx];
+  const mapOf=()=>{const m=new Map();for(const e of sec().entities) m.set(e.id,e);return m;};
+  const isContainer=e=>!!e&&(CONTAINER.has(e.type)||/Chart|SubSystem|Function|Mask/i.test(e.type));
+  const hasChildren=p=>sec().entities.some(e=>e.parent===p);
+  const colOf=e=>COL[e.status==="same"&&e.hasChildChange?"chg":e.status];
+  const statusOf=e=>e.status==="same"&&e.hasChildChange?"chg":e.status;
+  function childrenAt(path){
+    const list=sec().entities.filter(e=>e.parent===path);
+    return diffOnly?list.filter(e=>e.status!=="same"||e.hasChildChange):list;
+  }
+  function layout(entries){
+    // 1:1 忠实还原 .slx 的 Position 坐标与宽高，不做压缩与自动重排
+    const nodes=[],byName=new Map(),bySid=new Map(),PAD=48;
+    const drawables=entries.filter(e=>e.category!=="line"&&!(e.category==="stateflow"&&e.type==="Transition"));
+    const placed=[]; let autoIdx=0;
+    for(const e of drawables){
+      const pos=parsePos(e.props),sf=e.category==="stateflow",junc=sf&&e.type==="Junction";
+      const defW=junc?18:(e.category==="annotation"?120:(isContainer(e)?100:60));
+      const defH=junc?18:(e.category==="annotation"?30:24);
+      if(pos&&isFinite(pos.x)&&isFinite(pos.y)&&pos.w>0&&pos.h>0) placed.push({e,x:pos.x,y:pos.y,w:Math.max(6,pos.w),h:Math.max(6,pos.h),real:true});
+      else placed.push({e,w:defW,h:defH,real:false,autoIdx:autoIdx++});
+    }
+    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+    for(const p of placed) if(p.real){
+      minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);
+      maxX=Math.max(maxX,p.x+p.w);maxY=Math.max(maxY,p.y+p.h);
+    }
+    if(!isFinite(minX)){minX=0;minY=0;maxX=600;maxY=320;}
+    const autoBaseY=maxY+70, ox=minX-PAD, oy=minY-PAD;
+    for(const p of placed){
+      let x=p.x,y=p.y;
+      if(!p.real){const c=p.autoIdx%4,r=Math.floor(p.autoIdx/4);x=minX+c*150;y=autoBaseY+r*60;}
+      const n={id:p.e.id,e:p.e,x:x-ox,y:y-oy,w:p.w,h:p.h,cx:x-ox+p.w/2,cy:y-oy+p.h/2};
+      nodes.push(n);byName.set(p.e.name,n);byName.set(p.e.path,n);
+      if(p.e.sid)bySid.set(String(p.e.sid),n);
+    }
+    return{nodes,byName,bySid,ox,oy,lines:entries.filter(e=>e.category==="line"),transitions:entries.filter(e=>e.category==="stateflow"&&e.type==="Transition"),width:Math.max(620,maxX-ox+PAD),height:Math.max(360,Math.max(maxY,autoBaseY)-oy+PAD)};
+  }
+  function fitView(){
+    const lay=layout(childrenAt(curPath));
+    const box=$("svgWrap"),w=box.clientWidth||900,h=box.clientHeight||520;
+    fitScale=Math.max(.08,Math.min(2,Math.min(w/lay.width,h/lay.height)*.96));
+    zoom=fitScale;panX=(w-lay.width*zoom)/2;panY=(h-lay.height*zoom)/2;
+  }
+  function fit100(){
+    const lay=layout(childrenAt(curPath));
+    const box=$("svgWrap"),w=box.clientWidth||900,h=box.clientHeight||520;
+    zoom=1;panX=Math.max(20,(w-lay.width)/2);panY=Math.max(20,(h-lay.height)/2);renderSvg();
+  }
+  function renderSvg(){
+    const svg=$("svgCanvas"),entries=childrenAt(curPath),lay=layout(entries),ox=lay.ox,oy=lay.oy;
+    let s=`<defs><marker id="arMd" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#94a3b8"/></marker></defs>`;
+    s+=`<g class="viewport" transform="translate(${panX},${panY}) scale(${zoom})">`;
+    for(const e of lay.lines){
+      const p=e.props||{},col=colOf(e);
+      const dash=e.status==="del"?'stroke-dasharray="5 4"':"";
+      const pts=parsePoints(p);
+      let d=null;
+      if(pts) d="M"+(pts[0][0]-ox)+","+(pts[0][1]-oy)+pts.slice(1).map(q=>" L"+(q[0]-ox)+","+(q[1]-oy)).join("");
+      else{
+        const {src,dst:dstN}=lineEnds(p,lay);
+        if(src&&dstN){
+          const a=edgePoint(src,dstN,portNum(p.SrcPort),true);
+          const b=edgePoint(dstN,src,portNum(p.DstPort),false);
+          const mx=(a[0]+b[0])/2;
+          d=`M${a[0]},${a[1]} L${mx},${a[1]} L${mx},${b[1]} L${b[0]},${b[1]}`;
+        }
+      }
+      if(d)s+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="${e.status==="same"?1.2:2}" ${dash} marker-end="url(#arMd)"/>`;
+    }
+    let ti=0;
+    for(const n of lay.transitions){
+      const p=n.e.props||{},src=lay.byName.get(p.Source),dst=lay.byName.get(p.Destination);
+      if(!src||!dst)continue;
+      const off=(ti%3)*20;ti++;
+      const mx=(src.cx+dst.cx)/2,my=(src.cy+dst.cy)/2-18-off,col=colOf(n.e);
+      s+=`<path d="M${src.cx},${src.cy} Q${mx},${my} ${dst.cx},${dst.cy}" fill="none" stroke="${col}" stroke-width="${n.e.status==="same"?1.2:2}" marker-end="url(#arMd)"/>`;
+      if(p.Label||p.Text)s+=`<text x="${mx}" y="${my-4}" text-anchor="middle" font-size="10" font-family="monospace" fill="#334155">${esc(String(p.Label||p.Text).slice(0,48))}</text>`;
+    }
+    const ordered=lay.nodes.filter(n=>n.e.status!=="del").concat(lay.nodes.filter(n=>n.e.status==="del"));
+    for(const n of ordered){
+      const e=n.e;
+      if(e.category==="line"||(e.category==="stateflow"&&e.type==="Transition"))continue;
+      const col=colOf(e),st=statusOf(e),fill=e.status==="del"?"#fef2f2":FILL[st];
+      const strokeW=st==="same"?1.1:2.1,dash=e.status==="del"?'stroke-dasharray="5 4"':"";
+      const drillable=isContainer(e)||hasChildren(e.path);
+      const cls="mdnode"+(drillable?" drill":"")+(selected===e.id?" selected":"");
+      const attrs=`data-id="${esc(e.id)}" data-path="${esc(e.path)}" data-name="${esc(e.name)}" data-status="${st}"`;
+      const x=n.x,y=n.y,w=n.w,h=n.h;
+      if(e.category==="stateflow"&&e.type==="Junction"){
+        s+=`<circle class="${cls}" ${attrs} cx="${n.cx}" cy="${n.cy}" r="${Math.max(4,Math.min(9,w/2))}" fill="${fill}" stroke="${col}" stroke-width="${strokeW}" ${dash}/>`;
+      }else if(e.category==="annotation"){
+        s+=`<g class="${cls}" ${attrs}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${fill}" stroke="${col}" stroke-width="${strokeW}" stroke-dasharray="3 3"/><text x="${x+5}" y="${y+13}" font-size="10" font-family="monospace" fill="#475569">${esc(String(e.props.Text||"").slice(0,Math.max(6,Math.floor(w/7))))}</text></g>`;
+      }else{
+        const sf=e.category==="stateflow",compact=h<26||w<50;
+        const fs=Math.max(6,Math.min(11,h*0.52));
+        const maxChars=Math.max(3,Math.floor((w-6)/(fs*0.62)));
+        s+=`<g class="${cls}" ${attrs}>`;
+        s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${sf?8:3}" fill="${fill}" stroke="${col}" stroke-width="${strokeW}" ${dash}/>`;
+        if(!compact){
+          const bh=Math.min(15,h*0.34);
+          s+=`<rect x="${x}" y="${y}" width="${w}" height="${bh}" rx="2" fill="${col}" opacity=".14"/>`;
+          s+=`<text x="${x+5}" y="${y+bh-3}" font-size="${Math.min(9,bh*.8)}" font-family="monospace" fill="${col}" font-weight="700">${esc(String(e.type||"").slice(0,Math.max(4,Math.floor(w/6))))}</text>`;
+          s+=`<text x="${x+5}" y="${y+bh+(h-bh)/2+3}" font-size="${fs}" font-family="monospace" fill="#1e293b" font-weight="600">${esc(String(e.name||"").slice(0,maxChars))}</text>`;
+          if(drillable&&h>52)s+=`<text x="${x+5}" y="${y+h-5}" font-size="8" font-family="monospace" fill="${col}">双击进入 ↗</text>`;
+          if(e.propDiffs&&e.propDiffs.length&&w>90)s+=`<text x="${x+w-5}" y="${y+h-5}" text-anchor="end" font-size="8" font-family="monospace" fill="#a16207">${e.propDiffs.length} 项参数</text>`;
+        }else{
+          const lx=n.cx,ly=n.cy+fs*.35;
+          const txt=esc(String(e.name||""));
+          if(compact)s+=`<text x="${n.cx}" y="${y+h+11}" text-anchor="middle" font-size="10" font-family="monospace" fill="${st==="same"?"#475569":col}" stroke="#ffffff" stroke-width="2.5" paint-order="stroke" font-weight="${st==="same"?"500":"700"}">${txt}</text>`;
+          else s+=`<text x="${lx}" y="${ly}" text-anchor="middle" font-size="${fs}" font-family="monospace" fill="#1e293b" font-weight="${st==="same"?"500":"700"}">${txt}</text>`;
+        }
+        s+=`</g>`;
+      }
+    }
+    s+=`</g>`;
+    if(!entries.length)s+=`<text x="40" y="42" font-size="13" font-family="monospace" fill="#94a3b8">该层级无对象（空子系统），点击「↑ 上层」返回</text>`;
+    svg.innerHTML=s;
+  }
+  function propsHtml(e){
+    if(!e.propDiffs||!e.propDiffs.length)return"";
+    return e.propDiffs.map(p=>`<div class="kv"><span class="k">${esc(p.k)}</span><span class="old">${esc(p.old.slice(0,120))}</span><span class="arr">→</span><span class="new">${esc(p.new.slice(0,120))}</span></div>`).join("");
+  }
+  function tooltipHtml(e){
+    const st=statusOf(e);
+    let h=`<div class="tt-head"><span class="badge ${st}">${LBL[st]}</span><b>${esc(e.name)}</b></div><div class="tt-path">${esc(e.path)}</div>`;
+    if(e.propDiffs&&e.propDiffs.length){
+      h+=`<div class="tt-title">标定量 / 参数变更（Base → Compare）</div>${propsHtml(e)}`;
+    }else if(e.status==="same"&&e.hasChildChange){
+      h+=`<div class="tt-title">子层存在变更，双击进入查看</div>`;
+    }else if(e.status==="add"||e.status==="del"){
+      const drillable=isContainer(e)||hasChildren(e.path);
+      h+=`<div class="tt-title">${e.status==="add"?"该模块为新增":"该模块已删除"}${drillable?" · 双击进入查看内部变更":""}</div>`;
+    }
+    return h;
+  }
+  function renderDetail(){
+    const box=$("detailBox"),e=selected?mapOf().get(selected):null;
+    if(!e){box.innerHTML='<div class="empty">单击模块查看详情；悬停黄色模块可直接看到标定量改动值；双击可下钻子层</div>';return;}
+    const st=statusOf(e),drillable=isContainer(e)||hasChildren(e.path);
+    box.innerHTML=`<div class="det-head"><span class="badge ${st}">${LBL[st]}</span><b>${esc(e.name)}</b></div>
+      <div class="det-path">${esc(e.path)}</div><div class="det-type">类型：${esc(e.type)} ｜ 分类：${esc(CATS[e.category]||e.category)}</div>
+      ${(e.propDiffs&&e.propDiffs.length)?`<div class="tt-title">标定量 / 参数变更</div>${propsHtml(e)}`:""}
+      ${drillable?`<button class="btn small" id="btnDrillSel" style="margin-top:10px">进入该层 ↗</button>`:""}`;
+    const b=$("btnDrillSel");if(b)b.onclick=()=>drill(e.path);
+  }
+  function renderList(){
+    const holder=$("diffList"),q=filter.trim().toLowerCase();
+    let items=sec().items.filter(i=>i.status!=="same"||i.hasChildChange);
+    if(curCat!=="all")items=items.filter(i=>i.category===curCat);
+    if(q)items=items.filter(i=>(i.path+" "+i.name+" "+JSON.stringify(i.propDiffs||[])).toLowerCase().includes(q));
+    $("listCount").textContent=items.length+" 项";
+    if(!items.length){holder.innerHTML='<div class="empty">该分类下没有差异</div>';return;}
+    holder.innerHTML=items.map(i=>{
+      const st=statusOf(i),p=i.propDiffs&&i.propDiffs.length?propsHtml(i):"";
+      return `<div class="ditem ${st} ${selected===i.id?" sel":""}" data-id="${esc(i.id)}" data-parent="${esc(i.parent)}">
+        <div class="row1"><span class="badge ${st}">${LBL[st]}</span><b>${esc(i.name)}</b><span style="margin-left:auto;color:#64748b;font-size:10px">${esc(i.type)}</span></div>
+        <div class="path">${esc(i.path)}</div>${p?`<div class="props">${p}</div>`:""}</div>`;
+    }).join("");
+  }
+  function renderCrumb(){
+    const parts=curPath==="<root>"?["<root>"]:curPath.split("/");
+    let acc="";
+    $("crumb").innerHTML=parts.map((p,i)=>{
+      acc=i===0?"<root>":acc+"/"+p;
+      const target=acc;
+      return `<button class="crumbBtn" data-path="${esc(target)}" ${i===parts.length-1?'style="font-weight:700;color:#1d4ed8"':""}>${esc(p)}</button>`;
+    }).join('<span class="sep">/</span>');
+    $("crumb").querySelectorAll(".crumbBtn").forEach(b=>b.onclick=()=>{curPath=b.dataset.path;fitView();renderAll();});
+    $("btnUp").disabled=curPath==="<root>";
+  }
+  function renderTables(){
+    const holder=$("tables");
+    let html="";
+    for(const k in CATS){
+      const rows=sec().items.filter(i=>i.status!=="same"&&(k==="all"||i.category===k));
+      if(!rows.length)continue;
+      html+=`<h2>${CATS[k]} <small>(${rows.length})</small></h2><table><thead><tr><th>状态</th><th>对象 / 路径</th><th>类型</th><th>属性变更（Base → Compare）</th></tr></thead><tbody>`;
+      for(const it of rows){
+        const st=statusOf(it),p=it.propDiffs&&it.propDiffs.length?propsHtml(it):"—";
+        html+=`<tr class="trow" data-id="${esc(it.id)}" data-parent="${esc(it.parent)}"><td class="${st}">${LBL[st]}</td><td><b>${esc(it.name)}</b><div class="p">${esc(it.path)}</div></td><td>${esc(it.type)}</td><td class="mono">${p}</td></tr>`;
+      }
+      html+="</tbody></table>";
+    }
+    holder.innerHTML=html;
+    holder.querySelectorAll(".trow").forEach(tr=>tr.onclick=()=>navigate(tr.dataset.parent,tr.dataset.id));
+  }
+  function renderAll(){renderCrumb();renderSvg();renderList();renderDetail();renderTables();}
+  function drill(path){
+    if(!path||path==="<root>"||path==="<config>")return;
+    // 新增/删除的容器即使内部为空也允许进入，由空层提示引导返回
+    const ent=sec().entities.find(e=>e.path===path);
+    if(!hasChildren(path)&&!isContainer(ent))return;
+    curPath=path;selected=null;fitView();renderAll();
+  }
+  function navigate(parent,id){
+    if(parent&&parent!=="<config>"&&hasChildren(parent))curPath=parent;
+    selected=id;fitView();renderAll();
+    const el=$("diffList").querySelector('.ditem[data-id="'+CSS.escape(id)+'"]');
+    if(el)el.scrollIntoView({block:"nearest"});
+  }
+  function bind(){
+    $("btnUp").onclick=()=>{if(curPath==="<root>")return;const i=curPath.lastIndexOf("/");curPath=i<0?"<root>":curPath.slice(0,i);fitView();renderAll();};
+    $("btnRoot").onclick=()=>{curPath="<root>";selected=null;fitView();renderAll();};
+    $("btnFit").onclick=()=>{fitView();renderSvg();};
+    $("btn100").onclick=()=>fit100();
+    $("btnZoomIn").onclick=()=>{zoom*=1.2;renderSvg();};
+    $("btnZoomOut").onclick=()=>{zoom/=1.2;renderSvg();};
+    $("chkDiffOnly").onchange=e=>{diffOnly=e.target.checked;fitView();renderAll();};
+    $("selModel").onchange=e=>{secIdx=+e.target.value;curPath="<root>";selected=null;fitView();renderAll();};
+    $("catTabs").onclick=e=>{const b=e.target.closest("button[data-cat]");if(!b)return;curCat=b.dataset.cat;$("catTabs").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));renderList();};
+    $("filterText").oninput=e=>{filter=e.target.value;renderList();};
+    $("diffList").onclick=e=>{const it=e.target.closest(".ditem");if(it)navigate(it.dataset.parent,it.dataset.id);};
+    const svg=$("svgCanvas"),tip=$("tip");
+    svg.addEventListener("mousemove",e=>{
+      const n=e.target.closest("[data-id]");
+      if(!n){tip.style.display="none";return;}
+      const e0=mapOf().get(n.dataset.id);
+      if(!e0){tip.style.display="none";return;}
+      tip.innerHTML=tooltipHtml(e0);tip.style.display="block";
+      const x=Math.min(e.clientX+14,window.innerWidth-360),y=Math.min(e.clientY+14,window.innerHeight-210);
+      tip.style.left=Math.max(8,x)+"px";tip.style.top=Math.max(8,y)+"px";
+    });
+    svg.addEventListener("mouseleave",()=>{tip.style.display="none";});
+    svg.addEventListener("click",e=>{
+      const n=e.target.closest("[data-id]");if(!n)return;
+      selected=n.dataset.id;
+      svg.querySelectorAll("[data-id]").forEach(x=>x.classList.toggle("selected",x.dataset.id===selected));
+      renderDetail();renderList();
+    });
+    svg.addEventListener("dblclick",e=>{
+      const n=e.target.closest("[data-path]");if(n)drill(n.dataset.path);
+    });
+    let drag=null;
+    svg.addEventListener("mousedown",e=>{if(e.button===0)drag={x:e.clientX,y:e.clientY,px:panX,py:panY};});
+    window.addEventListener("mousemove",e=>{if(!drag)return;panX=drag.px+e.clientX-drag.x;panY=drag.py+e.clientY-drag.y;svg.querySelector(".viewport").setAttribute("transform","translate("+panX+","+panY+") scale("+zoom+")");});
+    window.addEventListener("mouseup",()=>{drag=null;});
+    window.addEventListener("keydown",e=>{if(e.key==="Escape"&&curPath!=="<root>"){$("btnUp").click();}});
+    window.addEventListener("resize",()=>{fitView();renderSvg();});
+  }
+  if(DATA.sections.length>1){
+    $("modelSelect").style.display="inline-block";
+    $("selModel").innerHTML=DATA.sections.map((s,i)=>`<option value="${i}">${esc(s.name)}</option>`).join("");
+  }
+  $("meta").textContent=DATA.meta;
+  $("stAdd").textContent=DATA.stats.add;$("stDel").textContent=DATA.stats.del;
+  $("stChg").textContent=DATA.stats.chg;$("stSame").textContent=DATA.stats.same;
+  fitView();bind();renderAll();
+}
+function buildReportHtml(){
+  if(!state.diff) return "<p>尚无对比结果</p>";
+  const d=state.diff;
+  const mergeEntities=(base,cmp)=>{
+    const map=new Map();
+    for(const m of [base,cmp]) for(const [id,e] of m.entities){
+      const cur=map.get(id);
+      if(!cur) map.set(id,Object.assign({},e,{propDiffs:[],status:"same",hasChildChange:false}));
+      else if(m===cmp){ cur.props=Object.assign({},cur.props,e.props); cur.name=e.name; }
+    }
+    for(const rn of (d.renames||[])) map.delete(rn.fromId);
+    for(const it of d.items){
+      const e=map.get(it.id); if(e){e.status=it.status;e.propDiffs=it.propDiffs||[];e.hasChildChange=!!it.hasChildChange;}
+    }
+    return [...map.values()];
+  };
+  const diagLine="Base "+diagSummary(state.base)+" ｜ Compare "+diagSummary(state.cmp)+(d.renames.length?" ｜ 识别重命名 "+d.renames.length:"");
+  const warnLine=d.warnings.length?"\n诊断提示（"+d.warnings.length+" 条）："+d.warnings.slice(0,6).join("；"):"";
+  const payload={
+    meta:"Base："+state.base.name+" ｜ Compare："+state.cmp.name+" ｜ "+diagLine+warnLine+"\n生成时间："+new Date().toLocaleString("zh-CN"),
+    stats:d.stats,
+    sections:[{name:state.cmp.name,baseName:state.base.name,cmpName:state.cmp.name,
+      entities:mergeEntities(state.base,state.cmp),
+      items:d.items.map(i=>({id:i.id,status:i.status,parent:i.parent,path:i.path,name:i.name,
+        type:i.type,category:i.category,propDiffs:i.propDiffs,hasChildChange:!!i.hasChildChange}))}]
+  };
+  const json=JSON.stringify(payload).replace(/</g,"\\u003c");
+  const cats={all:"全部",block:"模块",line:"信号线",annotation:"注释",stateflow:"Stateflow",config:"配置"};
+  return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>modelDiff 交互式分层变更报告</title>
+<style>
+*{box-sizing:border-box}body{font:13px/1.55 -apple-system,"Microsoft YaHei",sans-serif;color:#1e293b;margin:0;background:#f8fafc}
+.wrap{max-width:1500px;margin:0 auto;padding:18px}h1{font-size:20px;margin:0 0 6px;border-bottom:3px solid #2563eb;padding-bottom:8px}
+.meta{color:#64748b;font-size:12px;white-space:pre-line}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+.card{border:1px solid #d7dee8;border-radius:6px;padding:8px;text-align:center;background:#fff}.card b{font-size:22px;display:block}
+.a,.add{color:#16a34a}.d,.del{color:#dc2626}.c,.chg{color:#a16207}.same{color:#64748b}
+.legend{font-size:12px;color:#64748b;margin-bottom:10px}
+.bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:#fff;border:1px solid #d7dee8;border-radius:6px;padding:8px 10px;margin-bottom:8px}
+.btn{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:4px;padding:4px 9px;cursor:pointer;font-size:12px}.btn:hover{border-color:#2563eb;color:#2563eb}.btn:disabled{opacity:.4;cursor:default}
+.btn.small{padding:3px 8px;font-size:11px}.crumbBtn{border:none;background:none;color:#334155;cursor:pointer;font:inherit;padding:0 2px}.crumbBtn:hover{text-decoration:underline}
+.sep{color:#94a3b8}.bar label{font-size:12px;color:#475569;display:inline-flex;align-items:center;gap:4px;margin-left:6px}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:10px;align-items:start}
+.panel{background:#fff;border:1px solid #d7dee8;border-radius:6px;overflow:hidden}
+.panel h2{font-size:13px;margin:0;padding:8px 10px;border-bottom:1px solid #e2e8f0;background:#f8fafc;display:flex;align-items:center;gap:8px}
+#svgWrap{height:540px;position:relative;background:#fff}
+#svgCanvas{width:100%;height:100%;display:block;cursor:grab;user-select:none}
+.mdnode{cursor:pointer}.mdnode.drill{cursor:zoom-in}.mdnode.selected rect,.mdnode.selected circle{filter:drop-shadow(0 0 4px rgba(37,99,235,.65));stroke-width:3.2!important}
+.badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:3px;font-weight:700;white-space:nowrap}
+.badge.add{background:#dcfce7;color:#15803d}.badge.del{background:#fee2e2;color:#b91c1c}.badge.chg{background:#fef9c3;color:#a16207}.badge.same{background:#e2e8f0;color:#475569}
+#detailBox{padding:10px;border-bottom:1px solid #e2e8f0;max-height:220px;overflow:auto}
+.det-head{display:flex;align-items:center;gap:6px}.det-path,.tt-path,.p{font:11px monospace;color:#64748b;word-break:break-all}
+.det-type{font-size:11px;color:#64748b;margin-top:2px}.tt-title{font-size:11px;font-weight:700;color:#475569;margin:7px 0 4px;border-top:1px dashed #e2e8f0;padding-top:6px}
+.kv{display:flex;gap:6px;align-items:baseline;font:11px monospace;padding:2px 0;border-bottom:1px dotted #e2e8f0;flex-wrap:wrap}
+.kv .k{color:#334155;font-weight:700;min-width:58px}.kv .old{color:#dc2626;background:#fef2f2;padding:0 3px;border-radius:2px}
+.kv .new{color:#16a34a;background:#f0fdf4;padding:0 3px;border-radius:2px}.kv .arr{color:#94a3b8}
+#catTabs{display:flex;gap:4px;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid #e2e8f0}
+#catTabs button{border:1px solid #e2e8f0;background:#fff;border-radius:4px;padding:2px 7px;font-size:11px;cursor:pointer;color:#475569}
+#catTabs button.active{background:#2563eb;color:#fff;border-color:#2563eb}
+#filterText{border:1px solid #e2e8f0;border-radius:4px;padding:5px 8px;font-size:12px;margin:6px 8px 0;width:calc(100% - 16px)}
+#diffList{max-height:300px;overflow:auto;padding:6px 8px}
+.ditem{border:1px solid #e2e8f0;border-left:3px solid #94a3b8;border-radius:4px;padding:6px 8px;margin:6px 0;cursor:pointer;background:#fff}
+.ditem.add{border-left-color:#16a34a}.ditem.del{border-left-color:#dc2626}.ditem.chg{border-left-color:#eab308}
+.ditem.sel{background:#eff6ff;border-color:#93c5fd}.row1{display:flex;align-items:center;gap:6px}.props{margin-top:4px}
+.empty{color:#94a3b8;font-size:12px;padding:14px 8px;text-align:center}
+#tip{position:fixed;display:none;z-index:99;pointer-events:none;max-width:340px;background:#fff;border:1px solid #cbd5e1;border-left:4px solid #eab308;border-radius:6px;box-shadow:0 8px 24px rgba(15,23,42,.16);padding:9px 11px;font-size:12px}
+.tt-head{display:flex;align-items:center;gap:6px}
+.tables{margin-top:22px}h2{margin-top:22px;border-left:4px solid #2563eb;padding-left:10px;font-size:15px}
+table{width:100%;border-collapse:collapse;margin:8px 0;background:#fff}th,td{border:1px solid #d7dee8;padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#f1f5f9}tr.trow{cursor:pointer}tr.trow:hover{background:#f1f5f9}
+code{background:#f1f5f9;padding:1px 4px;border-radius:3px}.mono{font:11px monospace}
+@media(max-width:1000px){.work{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<h1>modelDiff 交互式分层变更报告</h1>
+<div class="meta" id="meta"></div>
+<div class="cards"><div class="card"><b class="a" id="stAdd">0</b>新增</div><div class="card"><b class="d" id="stDel">0</b>删除</div><div class="card"><b class="c" id="stChg">0</b>修改</div><div class="card"><b id="stSame">0</b>未变对象</div></div>
+<div class="legend">图例：<span class="a">■ 新增</span> <span class="d">■ 删除</span> <span class="c">■ 修改（含父层黄标）</span> <span style="color:#94a3b8">■ 旧模型上下文</span> ｜ 双击模块进入下一层级，悬停黄色模块查看标定量改动值，单击固定查看详情</div>
+<div class="bar">
+  <button class="btn" id="btnUp">↑ 上层</button><button class="btn" id="btnRoot">根层</button>
+  <button class="btn" id="btnFit">适应窗口</button><button class="btn" id="btn100">1:1 原始坐标</button><button class="btn" id="btnZoomIn">＋</button><button class="btn" id="btnZoomOut">－</button>
+  <span id="crumb" style="margin-left:6px"></span>
+  <span id="modelSelect" style="display:none"><select id="selModel" class="btn"></select></span>
+  <label><input type="checkbox" id="chkDiffOnly"> 仅显示变更</label>
+</div>
+<div class="work">
+  <div class="panel"><h2>模型层级视图（1:1 还原 .slx 原始 Position 坐标与尺寸）</h2><div id="svgWrap"><svg id="svgCanvas" xmlns="http://www.w3.org/2000/svg"></svg></div></div>
+  <div class="panel"><h2>对象详情与变更列表 <span id="listCount" style="margin-left:auto;color:#64748b;font-weight:400"></span></h2>
+    <div id="detailBox"></div><div id="catTabs">${Object.entries(cats).map(([k,v])=>`<button data-cat="${k}" class="${k==="all"?"active":""}">${v}</button>`).join("")}</div>
+    <input id="filterText" placeholder="搜索模块名 / 标定量 / 属性值…"><div id="diffList"></div>
+  </div>
+</div>
+<div class="tables" id="tables"></div>
+</div><div id="tip"></div>
+<script type="application/json" id="mddiff-data">${json}<\/script>
+<script>(${reportRuntime.toString()})();<\/script>
+</body></html>`;
+}
+function showReport(previewOnly){
+  const html=buildReportHtml();
+  state.lastReportHtml=html;
+  // 用独立 iframe 承载完整报告，保证内联样式与交互脚本完整生效且不污染主界面
+  document.getElementById("reportBody").innerHTML='<iframe id="reportFrame" title="HTML 变更报告" style="width:100%;height:74vh;border:1px solid var(--border);background:#fff" sandbox="allow-same-origin allow-scripts" srcdoc="'+esc(html)+'"></iframe>';
+  document.getElementById("modalReport").classList.add("show");
+}
+/* ---------- 8. 内置演示模型 ---------- */
+function buildDemoModels(){
+  const base=makeModel("VCU_PowerMgr_Base.slx"), cmp=makeModel("VCU_PowerMgr_Compare.slx");
+  const m=Model=>{
+    const A=(path,name,type,props,cat)=>addEntity(Model,{id:path+"/"+name+"|"+(props.SID||name),parent:path,path:path+"/"+name,name,type,
+      category:cat||"block",props:Object.assign({SID:name},props),source:"demo"});
+    const L=(path,name,props)=>addEntity(Model,{id:path+"/Line|"+name,parent:path,path:path+"/"+name,name,type:"Line",category:"line",props:Object.assign({SID:name},props),source:"demo"});
+    const S=(path,name,type,props)=>addEntity(Model,{id:path+"/SF_"+name+"|"+name,parent:path,path:path+"/"+name,name,type,category:"stateflow",props:Object.assign({SID:name},props),source:"demo"});
+    const C=(name,val)=>addEntity(Model,{id:"<config>/"+name,parent:"<config>",path:"<config>/"+name,name,type:"Parameter",category:"config",props:{Value:val},source:"demo"});
+    return {A,L,S,C};
+  };
+  const b=m(base), c=m(cmp);
+  const root="<root>", sub="<root>/PowerOnOffManager", sm=sub+"/PowerOnOffSM", sub2="<root>/VCU_Ready";
+  // Base
+  b.A(root,"In1","Inport",{Position:"[60 180 100 200]",Port:"1"});
+  b.A(root,"PowerOnOffManager","SubSystem",{Position:"[210 140 380 240]"});
+  b.A(root,"VCU_Ready","SubSystem",{Position:"[430 140 570 240]"});
+  b.A(root,"Constant","Constant",{Position:"[210 290 260 320]",Value:"1"});
+  b.A(root,"Out1","Outport",{Position:"[640 180 680 200]",Port:"1"});
+  b.A(root,"注释_电源管理","Annotation",{Position:"[200 100 380 125]",Text:"VCU 上下电状态机（基线版本）"},"annotation");
+  b.L(root,"Line1",{Source:"In1",Destination:"PowerOnOffManager",SrcPort:"1",DstPort:"1"});
+  b.L(root,"Line2",{Source:"PowerOnOffManager",Destination:"VCU_Ready",SrcPort:"1",DstPort:"1"});
+  b.L(root,"Line3",{Source:"VCU_Ready",Destination:"Out1",SrcPort:"1",DstPort:"1"});
+  b.A(sub,"PowerOnOffSM","Chart",{Position:"[80 80 260 200]"});
+  b.A(sub,"Gain","Gain",{Position:"[300 110 380 150]",Gain:"2"});
+  b.A(sub,"UnitDelay","UnitDelay",{Position:"[420 110 490 150]",InitialCondition:"0"});
+  b.A(sub,"In1","Inport",{Position:"[20 110 55 130]"});
+  b.A(sub,"Out1","Outport",{Position:"[530 110 565 130]"});
+  b.L(sub,"LineA",{Source:"In1",Destination:"PowerOnOffSM",SrcPort:"1",DstPort:"1"});
+  b.L(sub,"LineB",{Source:"Gain",Destination:"UnitDelay",SrcPort:"1",DstPort:"1"});
+  b.S(sm,"State_Off","State",{Position:"[90 100 160 145]",Label:"MOTOR_OFF"});
+  b.S(sm,"State_On","State",{Position:"[250 100 320 145]",Label:"MOTOR_ON"});
+  b.S(sm,"Tr_OffToOn","Transition",{Source:"State_Off",Destination:"State_On",Label:"[HV_ConnectCmd == 1]"});
+  b.S(sm,"Tr_OnToOff","Transition",{Source:"State_On",Destination:"State_Off",Label:"[HV_PowerOffDone == 1]"});
+  b.A(sub2,"VCU_Ready_Log","SubSystem",{Position:"[100 100 240 180]"});
+  Bcfg:b.C("StopTime","10"); b.C("Solver","ode45"); b.C("FixedStep","auto"); b.C("SystemTargetFile","ert.tlc");
+  // Compare：新增 NewAdd、删除 Constant、修改 Gain 与状态机转移条件、配置变更
+  c.A(root,"In1","Inport",{Position:"[60 180 100 200]",Port:"1"});
+  c.A(root,"NewAdd","Saturation",{Position:"[210 290 270 330]",UpperLimit:"5",LowerLimit:"0"});
+  c.A(root,"PowerOnOffManager","SubSystem",{Position:"[210 140 380 240]"});
+  c.A(root,"VCU_Ready","SubSystem",{Position:"[430 140 570 240]"});
+  c.A(root,"Out1","Outport",{Position:"[640 180 680 200]",Port:"1"});
+  c.A(root,"注释_电源管理","Annotation",{Position:"[200 100 380 125]",Text:"VCU 上下电状态机（新增预充完成判据）"},"annotation");
+  c.L(root,"Line1",{Source:"In1",Destination:"PowerOnOffManager",SrcPort:"1",DstPort:"1"});
+  c.L(root,"Line2",{Source:"PowerOnOffManager",Destination:"VCU_Ready",SrcPort:"1",DstPort:"1"});
+  c.L(root,"Line3",{Source:"VCU_Ready",Destination:"Out1",SrcPort:"1",DstPort:"1"});
+  c.L(root,"Line4",{Source:"NewAdd",Destination:"VCU_Ready",SrcPort:"1",DstPort:"2"});
+  c.A(sub,"PowerOnOffSM","Chart",{Position:"[80 80 260 200]"});
+  c.A(sub,"Gain","Gain",{Position:"[300 110 380 150]",Gain:"3.5"});
+  c.A(sub,"UnitDelay","UnitDelay",{Position:"[420 110 490 150]",InitialCondition:"0"});
+  c.A(sub,"In1","Inport",{Position:"[20 110 55 130]"});
+  c.A(sub,"Out1","Outport",{Position:"[530 110 565 130]"});
+  c.L(sub,"LineA",{Source:"In1",Destination:"PowerOnOffSM",SrcPort:"1",DstPort:"1"});
+  c.L(sub,"LineB",{Source:"Gain",Destination:"UnitDelay",SrcPort:"1",DstPort:"1"});
+  c.S(sm,"State_Off","State",{Position:"[90 100 160 145]",Label:"MOTOR_OFF"});
+  c.S(sm,"State_On","State",{Position:"[250 100 320 145]",Label:"MOTOR_ON"});
+  c.S(sm,"Tr_OffToOn","Transition",{Source:"State_Off",Destination:"State_On",Label:"[HV_ConnectCmd == 1 && PrechargeDone]"});
+  c.S(sm,"Tr_OnToOff","Transition",{Source:"State_On",Destination:"State_Off",Label:"[HV_PowerOffDone == 1]"});
+  c.S(sm,"State_Precharge","State",{Position:"[170 210 240 255]",Label:"PRECHARGE"});
+  c.A(sub2,"VCU_Ready_Log","SubSystem",{Position:"[100 100 240 180]"});
+  c.C("StopTime","20"); c.C("Solver","ode45"); c.C("FixedStep","0.01"); c.C("SystemTargetFile","ert.tlc");
+  return {base,cmp};
+}
+function makeZipStore(files){
+  const CRC=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);t[i]=c>>>0;}return t;})();
+  const crc32=b=>{let c=0xffffffff;for(const x of b)c=CRC[(c^x)&255]^(c>>>8);return (c^0xffffffff)>>>0;};
+  const enc=new TextEncoder(),chunks=[],central=[];let off=0;
+  for(const name in files){
+    const nb=enc.encode(name),db=enc.encode(files[name]),crc=crc32(db);
+    const lh=new Uint8Array(30+nb.length),dv=new DataView(lh.buffer);
+    dv.setUint32(0,0x04034b50,true);dv.setUint16(4,20,true);dv.setUint16(6,0,true);dv.setUint16(8,0,true);
+    dv.setUint32(14,crc,true);dv.setUint32(18,db.length,true);dv.setUint32(22,db.length,true);dv.setUint16(26,nb.length,true);
+    lh.set(nb,30);chunks.push(lh,db);
+    const ch=new Uint8Array(46+nb.length),cv=new DataView(ch.buffer);
+    cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);
+    cv.setUint32(16,crc,true);cv.setUint32(20,db.length,true);cv.setUint32(24,db.length,true);
+    cv.setUint16(28,nb.length,true);cv.setUint32(42,off,true);ch.set(nb,46);
+    central.push(ch);off+=lh.length+db.length;
+  }
+  const cdSize=central.reduce((a,b)=>a+b.length,0);
+  const eocd=new Uint8Array(22),ev=new DataView(eocd.buffer);
+  ev.setUint32(0,0x06054b50,true);ev.setUint16(8,Object.keys(files).length,true);ev.setUint16(10,Object.keys(files).length,true);
+  ev.setUint32(12,cdSize,true);ev.setUint32(16,off,true);
+  return new Blob([...chunks,...central,eocd],{type:"application/zip"});
+}
+function downloadSampleSlx(isCompare){
+  const extra=isCompare?
+    '<Block BlockType="Saturation" Name="NewAdd" SID="30"><P Name="UpperLimit">5</P><P Name="Position">[210 290 270 330]</P></Block>'+
+    '<Block BlockType="Gain" Name="PowerOnOffGain" SID="21"><P Name="Gain">3.5</P></Block>':
+    '<Block BlockType="Constant" Name="Constant" SID="25"><P Name="Value">1</P><P Name="Position">[210 290 260 320]</P></Block>'+
+    '<Block BlockType="Gain" Name="PowerOnOffGain" SID="21"><P Name="Gain">2</P></Block>';
+  const xml=`<?xml version="1.0" encoding="UTF-8"?><SlxFile><FileHeader/><Model><BlockDiagram>`+
+    `<Block BlockType="SubSystem" Name="PowerOnOffManager" SID="10"><P Name="Position">[210 140 380 240]</P>`+
+    `<Block BlockType="Chart" Name="PowerOnOffSM" SID="11"><P Name="Position">[80 80 260 200]</P>`+
+    `<State Name="State_Off" Id="1" Label="MOTOR_OFF"/><State Name="State_On" Id="2" Label="MOTOR_ON"/>`+
+    `<Transition Source="State_Off" Destination="State_On" Label="${isCompare?"[HV_ConnectCmd == 1 && PrechargeDone]":"[HV_ConnectCmd == 1]"}"/>`+
+    `</Block></Block>`+
+    `<Block BlockType="Inport" Name="In1" SID="1"><P Name="Position">[60 180 100 200]</P></Block>`+
+    `<Block BlockType="Outport" Name="Out1" SID="2"><P Name="Position">[640 180 680 200]</P></Block>`+
+    extra+
+    `<Line Source="In1" Destination="PowerOnOffManager" SrcPort="1" DstPort="1" SID="100"/>`+
+    `<Annotation Text="${isCompare?"VCU 上下电状态机（新版）":"VCU 上下电状态机（基线）"}" SID="200"/>`+
+    `</BlockDiagram><ConfigurationParameters><P Name="StopTime">${isCompare?"20":"10"}</P></ConfigurationParameters></Model></SlxFile>`;
+  const blob=makeZipStore({"[Content_Types].xml":'<?xml version="1.0"?><Types/>',"simulink/blockdiagram.xml":xml,"stateflow/SF_1.xml":'<Stateflow/>'});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download=isCompare?"VCU_PowerMgr_Compare.slx":"VCU_PowerMgr_Base.slx";a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  toast("已生成示例 .slx："+a.download);
+}
+
+/* ---------- 9. UI 装配与交互 ---------- */
+function toast(msg){
+  const t=document.getElementById("toast");t.textContent=msg;t.style.display="block";
+  clearTimeout(t._tm);t._tm=setTimeout(()=>t.style.display="none",2600);
+}
+function applyCompare(base,cmp){
+  state.base=base;state.cmp=cmp;
+  state.diff=computeDiff(base,cmp,{ignorePos:state.ignorePos});
+  state.currentPath="<root>";state.selectedId=null;
+  document.getElementById("baseName").textContent=base.name;
+  document.getElementById("cmpName").textContent=cmp.name;
+  document.getElementById("status").textContent="对比完成 · "+base.name+" ↔ "+cmp.name;
+  const s=state.diff.stats;
+  const diagInfo=diagSummary(base)+" ｜ "+diagSummary(cmp);
+  document.getElementById("statDetail").textContent="新增 "+s.add+" · 删除 "+s.del+" · 修改 "+s.chg+" · 对象总数 "+state.diff.items.length+" ｜ "+diagInfo+(state.diff.renames.length?" · 识别重命名 "+state.diff.renames.length:"");
+  const statEl=document.getElementById("status");
+  statEl.title=state.diff.warnings.length?state.diff.warnings.slice(0,40).join("\n"):"解析诊断无告警";
+  if(state.diff.warnings.length) statEl.textContent="对比完成 · "+base.name+" ↔ "+cmp.name+" · 诊断提示 "+state.diff.warnings.length+" 条（悬停查看）";
+  fitView();renderAll();
+  toast("对比完成：新增 "+s.add+" / 删除 "+s.del+" / 修改 "+s.chg);
+}
+async function loadDemo(){
+  const {base,cmp}=buildDemoModels();
+  applyCompare(base,cmp);
+  document.getElementById("modalImport").classList.remove("show");
+}
+async function handlePickedFiles(files,targetSlot){
+  const arr=[...files];
+  if(arr.length===0) return;
+  if(targetSlot){
+    try{
+      const m=await parseModelFile(arr[0]);
+      if(targetSlot==="base") state.base=m; else state.cmp=m;
+      if(state.base&&state.cmp) applyCompare(state.base,state.cmp);
+      else { document.getElementById("baseName").textContent=state.base?state.base.name:"未导入基线模型";
+             document.getElementById("cmpName").textContent=state.cmp?state.cmp.name:"未导入对比模型";
+             toast("已导入 "+arr[0].name+"，请再导入另一个模型"); }
+    }catch(e){ toast("解析失败："+e.message); }
+    return;
+  }
+  state.pendingBase=arr[0];state.pendingCmp=arr[1]||state.pendingCmp;
+  document.getElementById("baseSlotText").textContent=state.pendingBase?state.pendingBase.name:"未选择";
+  document.getElementById("cmpSlotText").textContent=state.pendingCmp?state.pendingCmp.name:"未选择";
+  document.getElementById("doCompare").disabled=!(state.pendingBase&&state.pendingCmp);
+  if(arr.length===2){
+    try{
+      const [b,c]=await Promise.all([parseModelFile(state.pendingBase),parseModelFile(state.pendingCmp)]);
+      applyCompare(b,c);
+      document.getElementById("modalImport").classList.remove("show");
+    }catch(e){ toast("解析失败："+e.message); }
+  }
+}
+function bindUI(){
+  const $=id=>document.getElementById(id);
+  $("btnImport").onclick=()=>$("modalImport").classList.add("show");
+  $("closeImport").onclick=$("cancelImport").onclick=()=>$("modalImport").classList.remove("show");
+  $("dropzone").onclick=()=>$("fileInput").click();
+  $("fileInput").onchange=e=>handlePickedFiles(e.target.files,null);
+  $("dropzone").ondragover=e=>{e.preventDefault();$("dropzone").style.borderColor="var(--accent)";};
+  $("dropzone").ondragleave=()=>$("dropzone").style.borderColor="var(--border)";
+  $("dropzone").ondrop=e=>{e.preventDefault();$("dropzone").style.borderColor="var(--border)";handlePickedFiles(e.dataTransfer.files,null);};
+  $("btnSampleSlx").onclick=()=>{downloadSampleSlx(false);setTimeout(()=>downloadSampleSlx(true),350);};
+  $("doCompare").onclick=async()=>{
+    try{ const [b,c]=await Promise.all([parseModelFile(state.pendingBase),parseModelFile(state.pendingCmp)]); applyCompare(b,c); $("modalImport").classList.remove("show"); }
+    catch(e){ toast("解析失败："+e.message); }
+  };
+  const pickOne=slot=>{
+    const inp=document.createElement("input");inp.type="file";inp.accept=".slx,.mdl,.zip,.xml";
+    inp.onchange=()=>handlePickedFiles(inp.files,slot); inp.click();
+  };
+  $("btnBasePick").onclick=()=>pickOne("base");
+  $("btnCmpPick").onclick=()=>pickOne("cmp");
+  $("btnDemo").onclick=loadDemo;
+  $("btnUp").onclick=goUp;
+  $("btnRoot").onclick=()=>{state.currentPath="<root>";fitView();renderAll();};
+  $("btnFit").onclick=()=>{fitView();renderAll();};
+  $("btnZoomIn").onclick=()=>{state.zoom*=1.2;renderAll();};
+  $("btnZoomOut").onclick=()=>{state.zoom/=1.2;renderAll();};
+  $("btnLayout").onclick=()=>{
+    state.sideBySide=!state.sideBySide;
+    $("paneBase").style.display=state.sideBySide?"flex":"none";
+    $("btnLayout").textContent=state.sideBySide?"上下显示":"Tab 显示";
+    fitView();renderAll();
+  };
+  $("btnExport").onclick=()=>{ if(!state.diff){toast("请先导入模型或加载演示");return;} showReport(); };
+  $("btnLastReport").onclick=()=>{ if(!state.lastReportHtml){toast("本次会话尚未生成报告");return;} showReport(); };
+  $("downloadReport").onclick=()=>{
+    const html=state.lastReportHtml||buildReportHtml();
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));
+    a.download="modelDiff_变更报告_"+new Date().toISOString().slice(0,10)+".html";a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  };
+  ["closeReport","closeReport2"].forEach(id=>$(id).onclick=()=>$("modalReport").classList.remove("show"));
+  $("btnGit").onclick=()=>$("modalGit").classList.add("show");
+  $("closeGit").onclick=$("cancelGit").onclick=()=>$("modalGit").classList.remove("show");
+  $("btnPickRepo").onclick=async()=>{
+    try{
+      $("gitRepoInfo").textContent="正在读取 Git 仓库对象…";
+      const versions=await loadGitRepository();
+      setupVersionSelects(versions,"本地 Git 仓库");
+      $("gitRepoInfo").textContent="已从 .git/objects 读取历史版本";
+    }catch(e){ $("gitRepoInfo").textContent="读取失败："+e.message; toast("Git 仓库读取失败："+e.message); }
+  };
+  $("btnPickVersions").onclick=()=>$("versionFiles").click();
+  $("versionFiles").onchange=async e=>{
+    const arr=[...e.target.files];
+    if(arr.length<2){ toast("请至少选择两个版本的 .slx 文件"); return; }
+    const versions=arr.map((f,i)=>({label:"v"+(i+1)+" · "+f.name,fileName:f.name,file:f}));
+    setupVersionSelects(versions,"多版本文件");
+  };
+  $("doGitCompare").onclick=async()=>{
+    try{
+      const a=state.versions[+$("gitBaseSel").value], b=state.versions[+$("gitCmpSel").value];
+      const [bm,cm]=await Promise.all([a.file?parseModelFile(a.file):versionToModel(a),b.file?parseModelFile(b.file):versionToModel(b)]);
+      applyCompare(bm,cm);$("modalGit").classList.remove("show");
+    }catch(e){ toast("版本对比失败："+e.message); }
+  };
+  $("btnSettings").onclick=()=>$("modalSettings").classList.add("show");
+  $("closeSettings").onclick=$("okSettings").onclick=()=>$("modalSettings").classList.remove("show");
+  $("optIgnorePos").onchange=e=>{state.ignorePos=e.target.checked;if(state.base&&state.cmp)applyCompare(state.base,state.cmp);};
+  $("optShowUnchanged").onchange=e=>{state.showUnchanged=e.target.checked;renderAll();};
+  $("optSideBySide").onchange=e=>{e.target.checked=state.sideBySide;};
+  $("btnTheme").onclick=()=>{document.body.classList.toggle("dark");renderAll();};
+  $("tabs").onclick=e=>{
+    const b=e.target.closest("button[data-cat]");if(!b)return;
+    state.activeCat=b.dataset.cat;
+    document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active",x===b));
+    renderList();
+  };
+  $("filterText").oninput=e=>{state.filter=e.target.value;renderList();};
+  $("diffList").onclick=e=>{
+    const it=e.target.closest(".diffitem");if(!it)return;
+    const id=it.dataset.id;
+    if(state.selectedId===id){ it.classList.toggle("open"); }
+    state.selectedId=id;
+    let levelChanged=false;
+    if(state.diff&&state.diff.byId.has(id)){
+      const o=state.diff.byId.get(id);
+      if(o.parent&&o.parent!=="<config>"&&state.currentPath!==o.parent){ state.currentPath=o.parent; fitView(); levelChanged=true; }
+    }
+    if(levelChanged) renderAll(); else selectEntity(id,false);
+    const el=document.querySelector('.diffitem[data-id="'+CSS.escape(id)+'"]');
+    if(el){ el.classList.add("open"); el.scrollIntoView({block:"nearest"}); }
+  };
+  // SVG 交互：点击选中 / 双击下钻 / 滚轮缩放 / 拖拽平移
+  document.querySelectorAll("svg.canvas").forEach(svg=>{
+    svg.addEventListener("click",e=>{
+      const n=e.target.closest("[data-id]");if(n) selectEntity(n.dataset.id,true);
+    });
+    svg.addEventListener("dblclick",e=>{
+      const n=e.target.closest("[data-path]");if(n) drillInto(n.dataset.path);
+    });
+    svg.addEventListener("wheel",e=>{
+      e.preventDefault();
+      const f=e.deltaY<0?1.12:1/1.12;
+      state.zoom=Math.max(.15,Math.min(4,state.zoom*f));
+      renderAll();
+    },{passive:false});
+    let drag=null;
+    svg.addEventListener("mousedown",e=>{
+      if(e.button!==0)return;
+      drag={x:e.clientX,y:e.clientY,px:state.panX,py:state.panY};
+      svg.classList.add("panning");
+    });
+    window.addEventListener("mousemove",e=>{
+      if(!drag)return;
+      state.panX=drag.px+(e.clientX-drag.x);state.panY=drag.py+(e.clientY-drag.y);
+      document.querySelectorAll("svg.canvas .viewport").forEach(g=>g.setAttribute("transform","translate("+state.panX+","+state.panY+") scale("+state.zoom+")"));
+    });
+    window.addEventListener("mouseup",()=>{drag=null;document.querySelectorAll("svg.canvas").forEach(s=>s.classList.remove("panning"));});
+  });
+  window.addEventListener("keydown",e=>{
+    if(e.key==="Escape"){
+      if(document.querySelector(".modal.show")) document.querySelectorAll(".modal.show").forEach(m=>m.classList.remove("show"));
+      else goUp();
+    }
+    if(e.code==="Space"&&!document.querySelector(".modal.show")&&e.target.tagName!=="INPUT"){e.preventDefault();fitView();renderAll();}
+  });
+  // 单文件解析测试入口（供自动化验收）
+  window.__modelDiff={applyCompare,parseModelFile,buildDemoModels,computeDiff,downloadSampleSlx,state};
+}
+bindUI();
+</script>
+</body>
+</html>
