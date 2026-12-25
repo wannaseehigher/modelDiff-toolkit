@@ -62,7 +62,7 @@
       {
         "status": "add",
         "path": "<root>/Annotation",
-        "name": "(注释)",
+        "name": "v2: tuned gains + output clamp",
         "type": "Annotation",
         "category": "annotation",
         "renamed": false,

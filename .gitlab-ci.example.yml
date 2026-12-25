@@ -30,6 +30,7 @@ modeldiff:
         --out artifacts/modeldiff-report.html \
         --json artifacts/modeldiff.json \
         --junit artifacts/modeldiff-junit.xml \
+        --markdown-summary artifacts/summary.md \
         --summary \
         --min-confidence 80 \
         --max-add 20 \

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>modelDiff 独立版 · Simulink / Stateflow 模型变更差分对比工具</title>
+<title>modelDiff 独立版 v1.0.2 · Simulink / Stateflow 模型变更差分对比工具</title>
 <style>
 :root{
   --bg:#f4f6f9; --panel:#ffffff; --panel2:#f8fafc; --border:#d7dee8; --text:#1e293b;
@@ -412,6 +412,20 @@ function elAttrs(el){ const o={}; for(const a of el.attributes||[]) o[a.name]=a.
 /* 依赖两端各自提供的适配函数：parseXmlNode(text), elLocal(el), elAttr(el,name), elChildren(el), elText(el) */
 const CONTAINER_TYPES=new Set(["SubSystem","Chart","ModelReference","SFunction","Stateflow","SFun","FunctionCall","TriggeredSubSystem","EnabledSubSystem","MaskSubsys","SubSystemExample"]);
 const LAYOUT_PROPS=new Set(["Position","ZOrder","Position2","ObjectID","SID","PortRotation","TerminalsOn","SSID","labelPosition","midPoint","dataLimits","Points","Location","FontName","FontSize","FontWeight","FontAngle","ForegroundColor","BackgroundColor","NamePlacement","BlockRotation","BlockMirror"]);
+// 属性等价性：纯数值忽略 2 vs 2.0 / 浮点尾差 / 首尾空白，避免误报参数变更
+function propsChanged(va, vb) {
+  const s1 = String(va == null ? "" : va).trim(), s2 = String(vb == null ? "" : vb).trim();
+  if (s1 === s2) return false;
+  const NUM = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+  if (NUM.test(s1) && NUM.test(s2)) {
+    const n1 = Number(s1), n2 = Number(s2);
+    if (Number.isFinite(n1) && Number.isFinite(n2)) {
+      const tol = Math.max(1e-9, Math.abs(n1) * 1e-12);
+      return Math.abs(n1 - n2) > tol;
+    }
+  }
+  return s1 !== s2;
+}
 const DEFAULT_TEMPLATE_TAGS=new Set(["BlockDefaults","BlockParameterDefaults","LineDefaults","AnnotationDefaults","SystemDefaults","MaskDefaults","MaskParameterDefaults","StateflowDefaults","ConfigManagerSettings","EditorSettings","SimulationSettings","ExternalMode","ModelReferenceSettings","ConcurrentExecutionSettings","ModelReferenceParameters","ModelInformation"]);
 const XML_META_TAGS=new Set(["P","Object","Array","Cell","Port","PortCounts","PortProperties","InstanceData","Relationships","Relationship","Model","ModelInformation","Stateflow","machine","instance","target","Children","subviewS","subviews","src","dst","slide","eml","truthTable","props","array","data","type","unit","props","ConfigManagerSettings","EditorSettings","SimulationSettings","ExternalMode","ModelReferenceSettings","ConcurrentExecutionSettings","SystemDefaults","BlockDefaults","BlockParameterDefaults","LineDefaults","AnnotationDefaults","MaskDefaults","MaskParameterDefaults","StateflowDefaults","EngineSettings","ScheduleCore","ScheduleEditor","UserParameters","BlockParameters","Source","Destination","Description","Prompt","Value","Type","Display","MaskParameter","Mask","DialogControl","DialogControls","ArraySpec","Ports"]);
 const XML_KNOWN_TAGS=new Set(["Block","BlockDiagram","Line","Branch","Annotation","State","Junction","Transition","state","junction","transition","Chart","chart","Label","Sfun","P","System","Object","Model","SlxFile","Port","ConfigurationParameters","SimulationSettings","ConfigSet","Mask","MaskParameter","InstanceData","Relationships","Relationship","Machine","machine","instance","eml","data"]);
@@ -715,7 +729,7 @@ function parseSystemEl(el,parentPath,parentId,model,ctx,sourceLabel,systemFile){
     }
     if(tag==="Annotation"){
       const p=directP(c), sid=elAttr(c,"SID")||p.SID||"";
-      const text=elAttr(c,"Text")||p.Text||elText(c);
+      const text=elAttr(c,"Text")||p.Text||p.Name||elText(c);
       if(!text&&!fmtPos(c)) continue;
       const eid=parentPath+"/Annotation|"+(sid||text.slice(0,40)+"#"+(++ctx.counter.line));
       addEntity(model,{id:eid,parent:parentPath,path:parentPath+"/Annotation",name:text.slice(0,60)||"(注释)",
@@ -989,7 +1003,7 @@ function computeDiff(base,cmp,opt){
       for(const k of keys){
         if(opt.ignorePos&&LAYOUT_PROPS.has(k)) continue;
         const va=(a.props||{})[k]??"", vb=(b.props||{})[k]??"";
-        if(String(va)!==String(vb)) propDiffs.push({k,old:String(va),new:String(vb)});
+        if(propsChanged(va,vb)) propDiffs.push({k,old:String(va),new:String(vb)});
       }
       status=propDiffs.length?"chg":"same";
     }
@@ -1024,7 +1038,7 @@ function computeDiff(base,cmp,opt){
     for(const k of keys){
       if(opt.ignorePos&&LAYOUT_PROPS.has(k)) continue;
       const va=(a.props||{})[k]??"", vb=(b.props||{})[k]??"";
-      if(String(va)!==String(vb)) pdiffs.push({k,old:String(va),new:String(vb)});
+      if(propsChanged(va,vb)) pdiffs.push({k,old:String(va),new:String(vb)});
     }
     const renamed=a.name!==b.name, moved=a.parent!==b.parent;
     if(renamed) pdiffs.unshift({k:"Name",old:a.name,new:b.name});
@@ -1534,6 +1548,17 @@ function reportRuntime(){
       if(pos&&isFinite(pos.x)&&isFinite(pos.y)&&pos.w>0&&pos.h>0) placed.push({e,x:pos.x,y:pos.y,w:Math.max(6,pos.w),h:Math.max(6,pos.h),real:true});
       else placed.push({e,w:defW,h:defH,real:false,autoIdx:autoIdx++});
     }
+    // 删除态与新增态常占据同一位置（替换模块），仅对发生冲突的删除态做最小避让
+    const overlap=(a,b)=>Math.min(a.x+a.w,b.x+b.w)>Math.max(a.x,b.x)&&Math.min(a.y+a.h,b.y+b.h)>Math.max(a.y,b.y);
+    const others=placed.filter(p=>p.real&&p.e.status!=="del");
+    for(const p of placed){
+      if(p.e.status!=="del"||!p.real) continue;
+      if(!others.some(q=>overlap(p,q))) continue;
+      for(const [dx,dy] of [[0,56],[0,-56],[84,0],[-84,0],[0,96],[84,56],[-84,56]]){
+        const t={x:p.x+dx,y:p.y+dy,w:p.w,h:p.h};
+        if(!others.some(q=>overlap(t,q))){p.x=t.x;p.y=t.y;break;}
+      }
+    }
     let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
     for(const p of placed) if(p.real){
       minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);
@@ -1599,7 +1624,7 @@ function reportRuntime(){
       const strokeW=st==="same"?1.1:2.1,dash=e.status==="del"?'stroke-dasharray="5 4"':"";
       const drillable=isContainer(e)||hasChildren(e.path);
       const cls="mdnode"+(drillable?" drill":"")+(selected===e.id?" selected":"");
-      const attrs=`data-id="${esc(e.id)}" data-path="${esc(e.path)}" data-name="${esc(e.name)}" data-status="${st}"`;
+      const attrs=`data-id="${esc(e.id)}" data-path="${esc(e.path)}" data-name="${esc(e.name)}" data-status="${st}"${e.status==="del"?' opacity=".78"':""}`;
       const x=n.x,y=n.y,w=n.w,h=n.h;
       if(e.category==="stateflow"&&e.type==="Junction"){
         s+=`<circle class="${cls}" ${attrs} cx="${n.cx}" cy="${n.cy}" r="${Math.max(4,Math.min(9,w/2))}" fill="${fill}" stroke="${col}" stroke-width="${strokeW}" ${dash}/>`;
@@ -1780,7 +1805,7 @@ function buildReportHtml(){
   const diagLine="Base "+diagSummary(state.base)+" ｜ Compare "+diagSummary(state.cmp)+(d.renames.length?" ｜ 识别重命名 "+d.renames.length:"");
   const warnLine=d.warnings.length?"\n诊断提示（"+d.warnings.length+" 条）："+d.warnings.slice(0,6).join("；"):"";
   const payload={
-    meta:"Base："+state.base.name+" ｜ Compare："+state.cmp.name+" ｜ "+diagLine+warnLine+"\n生成时间："+new Date().toLocaleString("zh-CN"),
+    meta:"modelDiff v1.0.2 ｜ Base："+state.base.name+" ｜ Compare："+state.cmp.name+" ｜ "+diagLine+warnLine+"\n生成时间："+new Date().toLocaleString("zh-CN"),
     stats:d.stats,
     sections:[{name:state.cmp.name,baseName:state.base.name,cmpName:state.cmp.name,
       entities:mergeEntities(state.base,state.cmp),
