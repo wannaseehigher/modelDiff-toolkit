@@ -752,8 +752,10 @@ function computeDiff(base, cmp, opt) {
   }
   // SID 主键匹配：识别重命名 / 移动，消除「改名被误判为一删一增」
   const sidAdd = new Map(), sidDel = new Map();
-  for (const it of rawAdd) { const s = it.entityB && it.entityB.sid; if (s) { if (!sidAdd.has(s)) sidAdd.set(s, []); sidAdd.get(s).push(it); } }
-  for (const it of rawDel) { const s = it.entityA && it.entityA.sid; if (s) { if (!sidDel.has(s)) sidDel.set(s, []); sidDel.get(s).push(it); } }
+  // 信号线 / Stateflow 转移的 SID 只是 XML 序号，重连线时会复用，不应用作重命名主键
+  const sidMatchable = it => it.category !== "line" && !(it.category === "stateflow" && it.type === "Transition");
+  for (const it of rawAdd) { if (!sidMatchable(it)) continue; const s = it.entityB && it.entityB.sid; if (s) { if (!sidAdd.has(s)) sidAdd.set(s, []); sidAdd.get(s).push(it); } }
+  for (const it of rawDel) { if (!sidMatchable(it)) continue; const s = it.entityA && it.entityA.sid; if (s) { if (!sidDel.has(s)) sidDel.set(s, []); sidDel.get(s).push(it); } }
   const consumedAdd = new Set(), consumedDel = new Set();
   for (const [sid, dl] of sidDel) {
     const al = sidAdd.get(sid);
