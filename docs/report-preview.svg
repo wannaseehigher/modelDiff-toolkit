@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-label="modelDiff report preview">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <g font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">
+    <!-- window chrome -->
+    <rect x="20" y="16" width="920" height="408" rx="12" fill="#0f172a"/>
+    <rect x="20" y="16" width="920" height="42" rx="12" fill="#1e293b"/>
+    <rect x="20" y="44" width="920" height="14" fill="#1e293b"/>
+    <circle cx="44" cy="37" r="6" fill="#ef4444"/>
+    <circle cx="64" cy="37" r="6" fill="#eab308"/>
+    <circle cx="84" cy="37" r="6" fill="#22c55e"/>
+    <text x="120" y="42" font-size="14" fill="#94a3b8">modelDiff 差分报告 — &lt;root&gt; ｜ 新增 9 · 删除 5 · 修改 2 · 未变 73</text>
+
+    <!-- legend -->
+    <g font-size="12">
+      <rect x="700" y="26" width="14" height="14" rx="3" fill="none" stroke="#16a34a" stroke-width="2"/>
+      <text x="720" y="37" fill="#94a3b8">新增</text>
+      <rect x="760" y="26" width="14" height="14" rx="3" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="4 3"/>
+      <text x="780" y="37" fill="#94a3b8">删除</text>
+      <rect x="820" y="26" width="14" height="14" rx="3" fill="#eab308" fill-opacity="0.3" stroke="#eab308" stroke-width="2"/>
+      <text x="840" y="37" fill="#94a3b8">修改</text>
+      <rect x="884" y="26" width="14" height="14" rx="3" fill="none" stroke="#94a3b8" stroke-width="2"/>
+      <text x="904" y="37" fill="#94a3b8">未变</text>
+    </g>
+
+    <!-- canvas -->
+    <rect x="36" y="70" width="888" height="300" rx="8" fill="#111c30" stroke="#1e293b"/>
+
+    <!-- signal lines (behind blocks) -->
+    <path d="M 130 170 H 166" stroke="#475569" stroke-width="2" marker-end="url(#ar)" fill="none"/>
+    <path d="M 248 170 H 284" stroke="#475569" stroke-width="2" marker-end="url(#ar)" fill="none"/>
+    <path d="M 366 170 H 402" stroke="#475569" stroke-width="2" marker-end="url(#ar)" fill="none"/>
+    <path d="M 484 170 H 560" stroke="#475569" stroke-width="2" marker-end="url(#ar)" fill="none"/>
+    <path d="M 700 170 H 760" stroke="#475569" stroke-width="2" marker-end="url(#ar)" fill="none"/>
+    <path d="M 850 170 H 886" stroke="#475569" stroke-width="2" marker-end="url(#ar)" fill="none"/>
+    <!-- branch to deleted Ki / new Bias -->
+    <path d="M 425 170 V 120 H 520 V 142" stroke="#475569" stroke-width="2" fill="none"/>
+    <path d="M 425 170 V 226 H 520" stroke="#475569" stroke-width="2" marker-end="url(#ar)" fill="none"/>
+
+    <!-- blocks -->
+    <g font-size="13" text-anchor="middle">
+      <!-- Ref: same -->
+      <rect x="78" y="150" width="52" height="40" rx="4" fill="none" stroke="#94a3b8" stroke-width="2"/>
+      <text x="104" y="206" fill="#94a3b8">Ref</text>
+      <!-- ErrSum: same -->
+      <rect x="166" y="150" width="82" height="40" rx="4" fill="none" stroke="#94a3b8" stroke-width="2"/>
+      <text x="207" y="174" fill="#94a3b8">ErrSum</text>
+      <text x="207" y="206" fill="#94a3b8">Sum</text>
+      <!-- Kp: changed -->
+      <rect x="284" y="150" width="82" height="40" rx="4" fill="#eab308" fill-opacity="0.22" stroke="#eab308" stroke-width="2"/>
+      <text x="325" y="174" fill="#facc15">Kp</text>
+      <text x="325" y="206" fill="#facc15">2 → 5</text>
+      <!-- Ki: deleted (dashed red) -->
+      <rect x="480" y="102" width="80" height="40" rx="4" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="6 4" opacity="0.85"/>
+      <text x="520" y="126" fill="#f87171">Ki ✕</text>
+      <text x="520" y="158" fill="#f87171" font-size="11">已删除</text>
+      <!-- Bias: added -->
+      <rect x="480" y="206" width="80" height="40" rx="4" fill="#16a34a" fill-opacity="0.18" stroke="#16a34a" stroke-width="2"/>
+      <text x="520" y="230" fill="#4ade80">Bias</text>
+      <text x="520" y="262" fill="#4ade80" font-size="11">新增 0.1</text>
+      <!-- Controller: changed (child) -->
+      <rect x="560" y="140" width="140" height="60" rx="4" fill="#eab308" fill-opacity="0.16" stroke="#eab308" stroke-width="2"/>
+      <text x="630" y="166" fill="#facc15">Controller</text>
+      <text x="630" y="188" fill="#facc15" font-size="11">子层：Gain 3→4 · +FeedFwd</text>
+      <!-- Limit: added -->
+      <rect x="760" y="150" width="90" height="40" rx="4" fill="#16a34a" fill-opacity="0.18" stroke="#16a34a" stroke-width="2"/>
+      <text x="805" y="174" fill="#4ade80">Limit</text>
+      <text x="805" y="206" fill="#4ade80" font-size="11">新增 ±8</text>
+      <!-- y -->
+      <rect x="886" y="152" width="30" height="36" rx="4" fill="none" stroke="#94a3b8" stroke-width="2"/>
+      <text x="901" y="206" fill="#94a3b8">y</text>
+    </g>
+
+    <!-- sidebar-ish callout -->
+    <rect x="36" y="382" width="888" height="30" fill="none"/>
+    <text x="52" y="402" font-size="13" fill="#64748b">▲ 报告画布按 .slx 原始坐标 1:1 还原，删除态自动避让；双击黄色模块可下钻进子层查看变更明细</text>
+  </g>
+</svg>

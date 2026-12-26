@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 280" role="img" aria-label="modelDiff banner">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="0.55" stop-color="#132036"/>
+      <stop offset="1" stop-color="#1d2f4d"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#818cf8"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.78" cy="0.3" r="0.6">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="960" height="280" rx="14" fill="url(#bg)"/>
+  <rect width="960" height="280" rx="14" fill="url(#glow)"/>
+
+  <!-- decorative diff blocks, top-right -->
+  <g font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">
+    <g opacity="0.9">
+      <rect x="640" y="52" width="86" height="40" rx="6" fill="#16a34a" fill-opacity="0.22" stroke="#16a34a" stroke-width="2"/>
+      <text x="683" y="77" text-anchor="middle" font-size="15" fill="#4ade80" font-weight="600">新增</text>
+      <rect x="742" y="52" width="86" height="40" rx="6" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="6 4"/>
+      <text x="785" y="77" text-anchor="middle" font-size="15" fill="#f87171" font-weight="600">删除</text>
+      <rect x="844" y="52" width="86" height="40" rx="6" fill="#eab308" fill-opacity="0.18" stroke="#eab308" stroke-width="2"/>
+      <text x="887" y="77" text-anchor="middle" font-size="15" fill="#facc15" font-weight="600">修改</text>
+      <rect x="844" y="104" width="86" height="40" rx="6" fill="none" stroke="#94a3b8" stroke-width="2"/>
+      <text x="887" y="129" text-anchor="middle" font-size="15" fill="#cbd5e1" font-weight="600">未变</text>
+    </g>
+
+    <!-- signal line decoration -->
+    <path d="M 640 196 H 930" stroke="#334155" stroke-width="2" fill="none"/>
+    <path d="M 662 196 L 672 190 L 682 202 L 692 188 L 702 200 L 712 196" stroke="#38bdf8" stroke-width="2" fill="none" stroke-linejoin="round"/>
+    <circle cx="760" cy="196" r="4" fill="#16a34a"/>
+    <circle cx="820" cy="196" r="4" fill="#dc2626"/>
+    <circle cx="880" cy="196" r="4" fill="#eab308"/>
+
+    <!-- title -->
+    <text x="56" y="120" font-size="64" font-weight="700" fill="#f8fafc" letter-spacing="1">model<tspan fill="url(#accent)">Diff</tspan></text>
+    <text x="60" y="158" font-size="19" fill="#94a3b8">Simulink / Stateflow 模型变更差分工具包</text>
+
+    <!-- chips -->
+    <g font-size="14">
+      <rect x="60" y="188" width="118" height="34" rx="17" fill="#1e293b" stroke="#334155"/>
+      <text x="119" y="210" text-anchor="middle" fill="#7dd3fc">零 npm 依赖</text>
+      <rect x="192" y="188" width="128" height="34" rx="17" fill="#1e293b" stroke="#334155"/>
+      <text x="256" y="210" text-anchor="middle" fill="#a5b4fc">交互式报告</text>
+      <rect x="334" y="188" width="118" height="34" rx="17" fill="#1e293b" stroke="#334155"/>
+      <text x="393" y="210" text-anchor="middle" fill="#86efac">CI 门禁</text>
+    </g>
+
+    <text x="60" y="252" font-size="13" fill="#64748b">解析 .slx / .mdl · 五类实体差分 · HTML / JSON / JUnit / Markdown 四种产物</text>
+  </g>
+</svg>

@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" role="img" aria-label="modelDiff workflow">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <linearGradient id="stage" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#f1f5f9"/>
+    </linearGradient>
+  </defs>
+
+  <g font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif">
+    <!-- row 1: inputs -->
+    <rect x="60" y="40" width="200" height="64" rx="10" fill="url(#stage)" stroke="#94a3b8" stroke-width="2"/>
+    <text x="160" y="67" text-anchor="middle" font-size="16" font-weight="600" fill="#334155">Base 模型</text>
+    <text x="160" y="90" text-anchor="middle" font-size="13" fill="#64748b">.slx / .mdl / v1.0 tag</text>
+
+    <rect x="60" y="140" width="200" height="64" rx="10" fill="url(#stage)" stroke="#94a3b8" stroke-width="2"/>
+    <text x="160" y="167" text-anchor="middle" font-size="16" font-weight="600" fill="#334155">Compare 模型</text>
+    <text x="160" y="190" text-anchor="middle" font-size="13" fill="#64748b">.slx / .mdl / HEAD</text>
+
+    <!-- row 2: parser -->
+    <rect x="340" y="90" width="230" height="88" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
+    <text x="455" y="122" text-anchor="middle" font-size="16" font-weight="700" fill="#1d4ed8">解析器 Parser</text>
+    <text x="455" y="146" text-anchor="middle" font-size="13" fill="#475569">.slx → ZIP + XML</text>
+    <text x="455" y="164" text-anchor="middle" font-size="13" fill="#475569">.mdl → 文本语法树</text>
+
+    <!-- row 3: diff core -->
+    <rect x="640" y="82" width="260" height="104" rx="10" fill="#fefce8" stroke="#eab308" stroke-width="2"/>
+    <text x="770" y="114" text-anchor="middle" font-size="16" font-weight="700" fill="#a16207">差分核心 computeDiff</text>
+    <text x="770" y="138" text-anchor="middle" font-size="13" fill="#57534e">SID 主键匹配（识别重命名）</text>
+    <text x="770" y="156" text-anchor="middle" font-size="13" fill="#57534e">数值归一化（2 ≡ 2.0）</text>
+    <text x="770" y="174" text-anchor="middle" font-size="13" fill="#57534e">布局过滤（--ignore-layout）</text>
+
+    <!-- arrows row1/2 -> parser -->
+    <path d="M 260 72 H 300 V 122 H 336" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M 260 172 H 300 V 146 H 336" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M 570 134 H 636" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+    <!-- row 4: outputs -->
+    <rect x="120" y="256" width="170" height="60" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+    <text x="205" y="281" text-anchor="middle" font-size="15" font-weight="600" fill="#166534">HTML 交互报告</text>
+    <text x="205" y="301" text-anchor="middle" font-size="12" fill="#4d7c0f">双视图 · 下钻 · 避让</text>
+
+    <rect x="316" y="256" width="150" height="60" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+    <text x="391" y="291" text-anchor="middle" font-size="15" font-weight="600" fill="#334155">JSON diff</text>
+
+    <rect x="492" y="256" width="150" height="60" rx="10" fill="#fdf2f8" stroke="#db2777" stroke-width="2"/>
+    <text x="567" y="281" text-anchor="middle" font-size="15" font-weight="600" fill="#9d174d">JUnit XML</text>
+    <text x="567" y="301" text-anchor="middle" font-size="12" fill="#9d174d">MR 测试视图</text>
+
+    <rect x="668" y="256" width="170" height="60" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2"/>
+    <text x="753" y="281" text-anchor="middle" font-size="15" font-weight="600" fill="#5b21b6">Markdown 摘要</text>
+    <text x="753" y="301" text-anchor="middle" font-size="12" fill="#5b21b6">MR 评论</text>
+
+    <!-- row 5: gate -->
+    <rect x="368" y="344" width="224" height="44" rx="22" fill="#0f172a"/>
+    <text x="480" y="371" text-anchor="middle" font-size="14" font-weight="600" fill="#e2e8f0">CI 门禁：exit 0 通过 / 1 超阈值 / 3 低可信度</text>
+
+    <path d="M 480 186 V 226 H 205 V 252" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M 480 186 V 252" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M 480 186 V 226 H 567 V 252" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M 480 186 V 226 H 753 V 252" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+    <path d="M 480 316 V 340" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  </g>
+</svg>
